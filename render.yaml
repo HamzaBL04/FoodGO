@@ -1,0 +1,32 @@
+# Render Blueprint for the public demo (US-31). See docs/deployment.md.
+# Free plan: the service sleeps after 15 minutes without traffic and has no
+# persistent disk, so the SQLite file is recreated with demo data on every
+# restart or redeploy. That is acceptable for a demo, not for real use.
+services:
+  - type: web
+    name: foodgo
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # No real SMS provider (Q-22): show the sign-in code on screen.
+      - key: FOODGO_DEMO_MODE
+        value: "true"
+      # Render puts one reverse proxy in front of the app.
+      - key: TRUST_PROXY
+        value: "1"
+      - key: TZ
+        value: Africa/Tunis
+      # Optional Claude note on the prep forecast. Set it in the dashboard
+      # only if the team accepts the API cost; never commit a key.
+      - key: ANTHROPIC_API_KEY
+        sync: false

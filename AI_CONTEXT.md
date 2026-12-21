@@ -37,7 +37,7 @@ Design sources (read these before designing anything new):
 | Lint        | ESLint 9 flat config (`eslint.config.js`), `.editorconfig` |
 | CI          | GitHub Actions `.github/workflows/ci.yml`: lint + coverage on Node 22 and 24, docs reminder |
 | API docs    | OpenAPI 3.0.3 `docs/api/openapi.yaml`, Swagger UI at `/api/docs` |
-| Deploy      | none yet (any Node 22.14+ host with a persistent disk) |
+| Deploy      | Render free web service via `render.yaml` (demo only: no persistent disk, data reseeds on restart) — `docs/deployment.md` |
 
 ## 3. Project structure
 
