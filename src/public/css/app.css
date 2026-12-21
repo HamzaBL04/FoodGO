@@ -100,6 +100,8 @@ main > section { animation: rise .45s var(--ease) both; }
 
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (max-width: 860px) { .grid-2 { grid-template-columns: 1fr; } }
+/* grid and flex children may shrink below their content, so a wide table can't push a card off the page */
+.grid-2 > *, .page > section { min-width: 0; }
 
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 1.5rem; box-shadow: var(--shadow); }
 .panel + .panel { margin-top: 1rem; }
@@ -232,6 +234,11 @@ table.data td { border-bottom: 1px solid var(--line); padding: 0.7rem 0.5rem; ve
 table.data tr:last-child td { border-bottom: 0; }
 table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.data td > strong:first-child { white-space: nowrap; }
+/* controls inside a table stay compact so the row fits its card */
+table.data input, table.data select { min-height: 40px; margin-top: 0; padding: 0.45rem 0.6rem; }
+table.data input[type='number'] { width: 5.5rem !important; }
+/* a table wider than its card scrolls inside the card instead of spilling out */
+.panel:has(> table.data) { overflow-x: auto; }
 
 .switch { position: relative; display: inline-block; width: 2.75rem; height: 1.6rem; margin: 0; }
 .switch input { opacity: 0; width: 0; height: 0; }
