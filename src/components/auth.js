@@ -33,32 +33,40 @@ function createAuthComponent({ repos, clock, sms, config }) {
     return token;
   }
 
-  function findAccount(role, identity) {
-    if (role === ROLES.STAFF) {
-      const a = repos.accounts.findStaffByIdentity(identity);
-      return a && { id: a.staffId, restaurantId: a.restaurantId, fullName: a.fullName, hash: a.credentialHash, status: a.status };
+  /**
+   * Finds the password account that owns this identity, whatever its role.
+   * The person never says which kind of account they have: the account does.
+   * Identities are unique across staff, delivery and admin accounts (checked when
+   * an account is created); if that ever fails, sign-in fails closed.
+   */
+  function findAccount(identity) {
+    const matches = [];
+    const staff = repos.accounts.findStaffByIdentity(identity);
+    if (staff) {
+      matches.push({ role: ROLES.STAFF, id: staff.staffId, restaurantId: staff.restaurantId, fullName: staff.fullName, hash: staff.credentialHash, status: staff.status });
     }
-    if (role === ROLES.DELIVERY) {
-      const a = repos.accounts.findDeliveryPersonByIdentity(identity);
-      return a && { id: a.deliveryPersonId, restaurantId: a.restaurantId, fullName: a.fullName, hash: a.credentialHash, status: a.status };
+    const courier = repos.accounts.findDeliveryPersonByIdentity(identity);
+    if (courier) {
+      matches.push({ role: ROLES.DELIVERY, id: courier.deliveryPersonId, restaurantId: courier.restaurantId, fullName: courier.fullName, hash: courier.credentialHash, status: courier.status });
     }
-    if (role === ROLES.ADMIN) {
-      const a = repos.accounts.findAdminByIdentity(identity);
-      return a && { id: a.adminId, restaurantId: null, fullName: a.fullName, hash: a.credentialHash, status: 'ACTIVE' };
+    const admin = repos.accounts.findAdminByIdentity(identity);
+    if (admin) {
+      matches.push({ role: ROLES.ADMIN, id: admin.adminId, restaurantId: null, fullName: admin.fullName, hash: admin.credentialHash, status: 'ACTIVE' });
     }
-    return null;
+    return matches.length === 1 ? matches[0] : null;
   }
 
-  /** Staff, delivery person and administrator sign-in (password). */
-  function signInWithPassword({ role, identity, password }) {
-    const account = findAccount(role, identity);
+  /** Staff, delivery person and administrator sign-in (password). The role comes from the account. */
+  function signInWithPassword({ identity, password }) {
+    const account = findAccount(identity);
     // Compare against a dummy hash when the account is unknown so response
     // time does not reveal which identities exist.
     const ok = bcrypt.compareSync(password, account ? account.hash : '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva');
     if (!account || !ok || account.status !== 'ACTIVE') {
-      repos.platform.audit({ at: nowIso(), actorRole: role, actorId: identity, action: 'AUTH_FAILED' });
+      repos.platform.audit({ at: nowIso(), actorRole: account ? account.role : 'UNKNOWN', actorId: identity, action: 'AUTH_FAILED' });
       throw new AppError('AUTH-001', 'Invalid identity or password');
     }
+    const { role } = account;
     const token = createSession(role, account.id, account.restaurantId);
     repos.platform.audit({ at: nowIso(), actorRole: role, actorId: account.id, restaurantId: account.restaurantId, action: 'SIGNED_IN' });
     return { token, principal: { role, subjectId: account.id, restaurantId: account.restaurantId, fullName: account.fullName } };

@@ -36,9 +36,14 @@ function createTestApp({ at = MONDAY_8AM, historyDays = 0, adapters = {} } = {})
 
 const { DEMO_ACCOUNTS } = require('../src/db/seedData');
 
-/** Signs in with a password role and returns an Authorization header value. */
+/**
+ * Signs in a password account and returns an Authorization header value.
+ * The server takes the role from the account; `role` is only checked here so a
+ * test that expects one kind of account fails loudly if it gets another.
+ */
 async function signIn(request, app, role, account) {
-  const res = await request(app).post('/api/v1/auth/signin').send({ role, identity: account.identity, password: account.password });
+  const res = await request(app).post('/api/v1/auth/signin').send({ identity: account.identity, password: account.password });
+  if (res.status === 200 && res.body.session.role !== role) throw new Error(`expected a ${role} account, got ${res.body.session.role}`);
   if (res.status !== 200) throw new Error(`sign-in failed: ${res.status} ${JSON.stringify(res.body)}`);
   return `Bearer ${res.body.token}`;
 }

@@ -194,7 +194,6 @@ async function main() {
   const d = dlv.page;
   await d.goto(BASE);
   await scene(d, 'The delivery person sees only orders assigned to them (FR-20, BR-08)', async () => {
-    await d.selectOption('select[name=role]', 'DELIVERY');
     await slowType(d, '#password-signin input[name=identity]', 'karim.d');
     await slowType(d, '#password-signin input[name=password]', 'Delivery#2026');
     await d.click('#password-signin button');
@@ -225,7 +224,6 @@ async function main() {
   const a = adm.page;
   await a.goto(BASE);
   await scene(a, 'The administrator monitors the platform and its audit trail, read-only on orders (BG-09)', async () => {
-    await a.selectOption('select[name=role]', 'ADMIN');
     await slowType(a, '#password-signin input[name=identity]', 'admin@foodgo.tn');
     await slowType(a, '#password-signin input[name=password]', 'Admin#2026');
     await a.click('#password-signin button');
