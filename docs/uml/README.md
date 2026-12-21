@@ -10,6 +10,7 @@ Source files are Mermaid (`.mmd`); the PNGs are rendered from them. They follow 
 | Sequence — UC-02 assign and deliver | ![](sequence-uc02-assign-deliver.png) | [sequence-uc02-assign-deliver.mmd](sequence-uc02-assign-deliver.mmd) | Transactions T2 and T3, guards BR-10 and BR-11 |
 | Sequence — UC-03 payment status | ![](sequence-uc03-payment.png) | [sequence-uc03-payment.mmd](sequence-uc03-payment.mmd) | Strategy + Adapter, rollback on declined payment |
 | Sequence — UC-15 AI prep forecast | ![](sequence-uc15-forecast.png) | [sequence-uc15-forecast.mmd](sequence-uc15-forecast.mmd) | FR-31: aggregates only, optional LLM with template fallback, audit (added after the Lab 5 peer review) |
+| State — order lifecycle | ![](state-order.png) | [state-order.mmd](state-order.mmd) | Happy path plus the ADR-0008 end states (cancel, reject, failed delivery) with who may trigger each |
 | Component / deployment | ![](component-deployment.png) | [component-deployment.mmd](component-deployment.mmd) | Layers, components, adapters, SQLite, external services |
 
 Re-render after editing:

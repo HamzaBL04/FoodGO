@@ -72,7 +72,7 @@ Design sources (read these before designing anything new):
 
 ## 5. What NOT to do
 
-- **Don't invent business rules.** Anything marked UNRESOLVED in the spec/SDD stays out: order cancellation, restaurant rejection, failed delivery, refunds, delivery fees, GPS tracking, self-registration, a specific real payment provider (Q-04…Q-37). If you need a position to make code run, mark it PROPOSED with a reason, or leave a `TODO(name):`. The service-area open points (staggered delivery windows, how to measure traffic) are also undecided (ADR-0007).
+- **Don't invent business rules.** Anything marked UNRESOLVED in the spec/SDD stays out: what follows a failed delivery (re-delivery, refunds), real refunds with a real provider, delivery fees, GPS tracking, self-registration, a specific real payment provider (Q-04…Q-37). Cancel, reject and failed delivery were decided in [ADR-0008](docs/decisions/0008-order-end-states.md); don't change those rules without a new ADR. If you need a position to make code run, mark it PROPOSED with a reason, or leave a `TODO(name):`. The service-area open points (staggered delivery windows, how to measure traffic) are also undecided (ADR-0007).
 - **Don't add a zone or serve a new area** without a new ADR. Server code reads the zone list only from `src/domain/serviceArea.js`; the only other copies are the CHECK in migration 003 and the two `<select>`s in `admin.html` / `restaurant.html` — change them together.
 - Don't let the AI forecast (or any AI) decide orders, payments, eligibility or menu changes.
 - Don't add platform-employed delivery staff or delivery equipment (BR-06, BR-07).
@@ -91,7 +91,8 @@ Design sources (read these before designing anything new):
 - **Service area / zone** — Lac 3 / Zone Industrielle Le Kram (`LAC3_ZI_KRAM`): one area known by both names, the only place FoodGO operates (FR-32, BR-17).
 - **In-person registration** — the only way to become a customer; staff must confirm the identity check (BR-05).
 - **Assignment** — link between an order and one of the restaurant's own delivery people: ASSIGNED → STARTED → COMPLETED (BR-10, BR-11).
-- **Order status** — SUBMITTED → IN_PREPARATION → ASSIGNED → OUT_FOR_DELIVERY → DELIVERED (PROPOSED happy path).
+- **Order status** — SUBMITTED → IN_PREPARATION → ASSIGNED → OUT_FOR_DELIVERY → DELIVERED (PROPOSED happy path), plus the end states CANCELLED, REJECTED and DELIVERY_FAILED (ADR-0008, `docs/uml/state-order.mmd`).
+- **Closure reason** — why an order ended without delivery: a code from `src/domain/closeReasons.js` plus an optional note, stored on the order (migration 004).
 - **Payment projection** — `orders.payment_status` copies the current `payment` row; only Payment writes it (D-03).
 - **Millimes** — 1/1000 of a Tunisian dinar (TND).
 - **Sandbox adapter** — stand-in for an unselected provider (payment, SMS); demo mode shows the SMS code on screen.
