@@ -23,6 +23,10 @@ function deliveryRoutes({ components }) {
   router.post('/assignments/:assignmentId/confirm', validate(schemas.confirmDelivery), (req, res) => {
     res.json({ assignment: delivery.confirmDelivery(req.principal, req.params.assignmentId, req.valid) });
   });
+  // ADR-0008 / US-20: the assignee records a failed delivery, with a reason.
+  router.post('/assignments/:assignmentId/fail', validate(schemas.closeWithReason), (req, res) => {
+    res.json({ assignment: delivery.failDelivery(req.principal, req.params.assignmentId, req.valid) });
+  });
 
   return router;
 }

@@ -1,9 +1,12 @@
-import { api, esc, dateTime, toast, showError, requireSession, mountTopbar, tabs } from './api.js';
+import { api, esc, dateTime, time, tnd, toast, showError, requireSession, mountTopbar, tabs, paymentChip } from './api.js';
 
 const session = await requireSession('ADMIN');
 mountTopbar(session, 'Platform administration');
 const $ = (s) => document.querySelector(s);
-const STATUS_LABELS = { SUBMITTED: 'Received', IN_PREPARATION: 'Preparing', ASSIGNED: 'Assigned', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered' };
+const STATUS_LABELS = {
+  SUBMITTED: 'Received', IN_PREPARATION: 'Preparing', ASSIGNED: 'Assigned', OUT_FOR_DELIVERY: 'On the way', DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled', REJECTED: 'Rejected', DELIVERY_FAILED: 'Failed', // ADR-0008
+};
 
 const select = tabs((name) => ({ monitor: loadMonitor, restaurants: loadRestaurants, staff: loadStaff })[name]());
 
@@ -13,6 +16,12 @@ async function loadMonitor() {
     const m = await api('/admin/monitor');
     $('#by-restaurant').innerHTML = `<tr><th>Restaurant</th>${Object.values(STATUS_LABELS).map((l) => `<th class="num">${l}</th>`).join('')}</tr>`
       + m.restaurants.map((r) => `<tr><td><strong>${esc(r.name)}</strong></td>${Object.keys(STATUS_LABELS).map((s) => `<td class="num">${r.today[s] || 0}</td>`).join('')}</tr>`).join('');
+    // ADR-0008 / US-20: today's failed deliveries, newest first, for follow-up.
+    $('#failed').innerHTML = m.failedDeliveries.length
+      ? `<tr><th>When</th><th>Order</th><th>Restaurant</th><th>Delivery person</th><th>Reason</th><th>Payment</th></tr>` + m.failedDeliveries.map((f) => `
+        <tr><td>${time(f.at)}</td><td><strong>${esc(f.orderId)}</strong></td><td>${esc(f.restaurantName)}</td><td>${esc(f.deliveryPersonName || '')}</td>
+        <td>${esc(f.reason)}${f.note ? `<br><span class="muted">${esc(f.note)}</span>` : ''}</td><td>${tnd(f.total)}<br>${f.paymentStatus === 'PENDING' ? '<span class="chip">Cash: not collected</span>' : paymentChip(f.paymentMethod, f.paymentStatus)}</td></tr>`).join('')
+      : '<tr><td class="muted">No failed deliveries today.</td></tr>';
     const t = m.totals;
     $('#totals').innerHTML = [['Restaurants', t.restaurants], ['Customers', t.customers], ['Restaurant staff', t.staff], ['Delivery personnel', t.deliveryPersonnel], ['Orders, all time', t.ordersTotal]]
       .map(([k, v]) => `<tr><td>${k}</td><td class="num"><strong>${v}</strong></td></tr>`).join('');

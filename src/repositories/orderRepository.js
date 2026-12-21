@@ -50,6 +50,8 @@ function createOrderRepository(db) {
       ORDER BY o.created_at`),
     queueEntry: db.prepare(`${QUEUE_SELECT} WHERE o.restaurant_id = @restaurantId AND o.order_id = @orderId`),
     updateStatus: db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE order_id = ? AND restaurant_id = ?'),
+    closeOrder: db.prepare(`UPDATE orders SET status = @status, closed_reason_code = @reasonCode, closed_reason_note = @note,
+        closed_at = @at, updated_at = @at WHERE order_id = @orderId AND restaurant_id = @restaurantId`),
     projectPaymentStatus: db.prepare('UPDATE orders SET payment_status = ?, updated_at = ? WHERE order_id = ?'),
 
     insertPayment: db.prepare(`INSERT INTO payment (payment_id, order_id, method, status, provider_reference, amount_millimes, created_at, updated_at)
@@ -70,10 +72,11 @@ function createOrderRepository(db) {
       JOIN customer c ON c.customer_id = o.customer_id
       JOIN organization org ON org.organization_id = c.organization_id
       WHERE a.delivery_person_id = ? AND a.restaurant_id = ?
-      ORDER BY (a.status = 'COMPLETED'), a.assigned_at DESC LIMIT 50`),
+      ORDER BY (a.status IN ('COMPLETED', 'FAILED')), a.assigned_at DESC LIMIT 50`),
     dailyItemQuantities: db.prepare(`SELECT o.service_date, oi.menu_item_id, SUM(oi.quantity) AS quantity
       FROM orders o JOIN order_item oi ON oi.order_id = o.order_id
       WHERE o.restaurant_id = @restaurantId AND o.service_date >= @fromDate AND o.service_date < @toDate
+        AND o.status NOT IN ('CANCELLED', 'REJECTED') -- never cooked (ADR-0008, orderState NOT_COOKED)
       GROUP BY o.service_date, oi.menu_item_id`),
     updateAssignment: db.prepare(`UPDATE delivery_assignment SET status = @status,
         started_at = COALESCE(@startedAt, started_at), completed_at = COALESCE(@completedAt, completed_at)
@@ -108,6 +111,11 @@ function createOrderRepository(db) {
     updateStatus: (restaurantId, orderId, status, at) => {
       requireScope(restaurantId);
       return st.updateStatus.run(status, at, orderId, restaurantId);
+    },
+    /** ADR-0008: moves the order to an end state and records why, in one statement. */
+    closeOrder: ({ restaurantId, orderId, status, reasonCode, note, at }) => {
+      requireScope(restaurantId);
+      return st.closeOrder.run({ restaurantId, orderId, status, reasonCode, note: note || null, at });
     },
 
     insertPayment: (p) => st.insertPayment.run({ providerReference: null, ...p }),

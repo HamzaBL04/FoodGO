@@ -6,9 +6,11 @@ const { fromMillimes } = require('../domain/money');
 const { ORDER_STATUS, labelOf } = require('../domain/orderState');
 const { zoneLabel } = require('../domain/serviceArea');
 const { EVENTS } = require('./notificationComponent');
+const { FAILED_DELIVERY_REASONS, assertReason } = require('../domain/closeReasons');
 const { createAuditor } = require('./audit');
 
-const ASSIGNMENT_STATUS = Object.freeze({ ASSIGNED: 'ASSIGNED', STARTED: 'STARTED', COMPLETED: 'COMPLETED' });
+// FAILED added by ADR-0008: the assignee could not deliver.
+const ASSIGNMENT_STATUS = Object.freeze({ ASSIGNED: 'ASSIGNED', STARTED: 'STARTED', COMPLETED: 'COMPLETED', FAILED: 'FAILED' });
 
 /**
  * Delivery Management component (SDD §2.3). Assigns an order to a person the
@@ -107,7 +109,7 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
       assignedAt: a.assignedAt,
       startedAt: a.startedAt,
       completedAt: a.completedAt,
-      order: { orderId: view.orderId, status: view.status, statusLabel: view.statusLabel, items: view.items, total: view.total },
+      order: { orderId: view.orderId, status: view.status, statusLabel: view.statusLabel, items: view.items, total: view.total, closure: view.closure },
       pickup: { restaurantName: restaurant.name, address: restaurant.address, zone: zoneLabel(restaurant.serviceZone) },
       customer: { fullName: c.fullName, phoneNumber: c.phoneNumber, destination: c.organizationName, destinationZone: zoneLabel(c.organizationZone) },
       payment: {
@@ -156,7 +158,28 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     return getAssignmentDetail(principal, assignmentId);
   }
 
-  return { assignOrder, listMyAssignments, getAssignmentDetail, startDelivery, confirmDelivery, ASSIGNMENT_STATUS };
+  /**
+   * ADR-0008 / US-20: the assignee records that the delivery failed, with a
+   * reason. The order ends in DELIVERY_FAILED and the admin sees it on the
+   * monitor. Payment is left as it is: no cash was collected, and what happens
+   * to an e-payment after a failed delivery is UNRESOLVED (ADR-0008, still open).
+   */
+  function failDelivery(principal, assignmentId, { reasonCode, note } = {}) {
+    assertReason(FAILED_DELIVERY_REASONS, reasonCode);
+    const a = ownAssignmentOrThrow(principal, assignmentId);
+    if (a.status !== ASSIGNMENT_STATUS.STARTED) throw new AppError('DEL-001', 'Only a delivery that is on its way can be marked as failed');
+    const order = orderForAssignment(a);
+    repos.unitOfWork(() => {
+      orders.applyClosingTransition(order, ORDER_STATUS.DELIVERY_FAILED, { assignment: a, actor: principal }, { reasonCode, note });
+      repos.orders.updateAssignment({ assignmentId, restaurantId: a.restaurantId, status: ASSIGNMENT_STATUS.FAILED, completedAt: nowIso() });
+      audit(principal, a.restaurantId, 'DELIVERY_FAILED', assignmentId, { orderId: a.orderId, reasonCode });
+    });
+    publish(EVENTS.DELIVERY_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERY_FAILED });
+    publish(EVENTS.ORDER_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERY_FAILED });
+    return getAssignmentDetail(principal, assignmentId);
+  }
+
+  return { assignOrder, listMyAssignments, getAssignmentDetail, startDelivery, confirmDelivery, failDelivery, ASSIGNMENT_STATUS };
 }
 
 module.exports = { createDeliveryManagement, ASSIGNMENT_STATUS };

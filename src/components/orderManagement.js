@@ -6,6 +6,7 @@ const { fromMillimes } = require('../domain/money');
 const { evaluateDeadline, localDateString } = require('../domain/deadline');
 const { assertInServiceArea, zoneLabel } = require('../domain/serviceArea');
 const { ORDER_STATUS, transition, labelOf, allowedNext } = require('../domain/orderState');
+const { REJECT_REASONS, reasonLabel, assertReason } = require('../domain/closeReasons');
 const { EVENTS } = require('./notificationComponent');
 const { createAuditor } = require('./audit');
 
@@ -18,6 +19,21 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
   const audit = createAuditor({ repos, clock });
 
   // ---- views -------------------------------------------------------------
+
+  /** ADR-0008: the order's own deadline (its snapshot, D-04) has not passed yet. */
+  function beforeOwnDeadline(order) {
+    return clock.now().getTime() < new Date(order.deadlineSnapshot).getTime();
+  }
+
+  function closureView(order) {
+    if (!order.closedAt) return null;
+    return {
+      reasonCode: order.closedReasonCode,
+      reason: reasonLabel(order.closedReasonCode),
+      note: order.closedReasonNote || null,
+      closedAt: order.closedAt,
+    };
+  }
 
   function deliveryView(assignment) {
     if (!assignment) return null;
@@ -52,6 +68,9 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
       createdAt: order.createdAt,
       serviceDate: order.serviceDate,
       deadlineSnapshot: order.deadlineSnapshot,
+      // ADR-0008: the customer may cancel while this is true; the server re-checks on cancel.
+      cancellable: order.status === ORDER_STATUS.SUBMITTED && beforeOwnDeadline(order),
+      closure: closureView(order),
       items: lines,
       delivery: deliveryView(assignment === undefined ? repos.orders.findAssignmentForOrder(order.orderId) : assignment),
     };
@@ -234,8 +253,66 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
     return getRestaurantOrder(restaurantId, orderId);
   }
 
+  /**
+   * ADR-0008: moves an order to an end state (CANCELLED, REJECTED,
+   * DELIVERY_FAILED) through the State pattern and records the reason.
+   * Must run inside the caller's unit of work.
+   */
+  function applyClosingTransition(order, target, guardCtx, { reasonCode, note }) {
+    const next = transition(order.status, target, { ...guardCtx, reasonCode });
+    repos.orders.closeOrder({ restaurantId: order.restaurantId, orderId: order.orderId, status: next, reasonCode, note, at: nowIso() });
+    return next;
+  }
+
+  /**
+   * ADR-0008 / US-29: the customer cancels their own order while it is still
+   * SUBMITTED and its deadline has not passed. The payment is refunded (e-payment)
+   * or voided (cash) in the same transaction; if the refund fails, nothing changes.
+   */
+  function cancelOrder(principal, orderId) {
+    let order;
+    repos.unitOfWork(() => {
+      // Read inside the transaction so a restaurant acting at the same moment cannot be missed.
+      order = repos.orders.findForCustomer(principal.subjectId, orderId);
+      if (!order) throw new AppError('NOT-FOUND', 'Order not found');
+      if (order.status === ORDER_STATUS.SUBMITTED && !beforeOwnDeadline(order)) {
+        throw new AppError('ORDER-001', 'The ordering deadline has passed, so this order can no longer be cancelled');
+      }
+      if (order.status !== ORDER_STATUS.SUBMITTED) {
+        throw new AppError('DEL-001', 'This order can no longer be cancelled: the restaurant has already started on it');
+      }
+      applyClosingTransition(order, ORDER_STATUS.CANCELLED, { actor: principal, deadlineOpen: true }, { reasonCode: 'CUSTOMER_CANCELLED' });
+      payments.recordAtCancellation(order);
+      audit(principal, { restaurantId: order.restaurantId, action: 'ORDER_CANCELLED', entity: 'orders', entityId: orderId });
+    });
+    publishStatus(order, ORDER_STATUS.CANCELLED);
+    return getOwnOrder(principal, orderId);
+  }
+
+  /**
+   * ADR-0008: the restaurant rejects an order before a delivery person is
+   * assigned, with a reason the customer sees. Payment handled as for a cancel.
+   */
+  function rejectOrder(principal, restaurantId, orderId, { reasonCode, note }) {
+    assertReason(REJECT_REASONS, reasonCode);
+    repos.unitOfWork(() => {
+      const order = restaurantOrderOrThrow(restaurantId, orderId);
+      if (![ORDER_STATUS.SUBMITTED, ORDER_STATUS.IN_PREPARATION].includes(order.status)) {
+        throw new AppError('DEL-001', 'Only an order that is not yet assigned to a delivery person can be rejected');
+      }
+      applyClosingTransition(order, ORDER_STATUS.REJECTED, { actor: principal }, { reasonCode, note });
+      payments.recordAtCancellation(order);
+      audit(principal, { restaurantId, action: 'ORDER_REJECTED', entity: 'orders', entityId: orderId, detail: { reasonCode } });
+    });
+    publishStatus(restaurantOrderOrThrow(restaurantId, orderId), ORDER_STATUS.REJECTED);
+    return getRestaurantOrder(restaurantId, orderId);
+  }
+
   return {
     submitOrder,
+    cancelOrder,
+    rejectOrder,
+    applyClosingTransition,
     getOwnOrder,
     listOwnOrders,
     listRestaurantOrders,

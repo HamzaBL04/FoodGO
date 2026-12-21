@@ -4,7 +4,8 @@ const { AppError } = require('../domain/errors');
 const { newId } = require('../domain/ids');
 const { paymentMethodsFor } = require('./presenters');
 
-const PAYMENT_STATUS = Object.freeze({ PENDING: 'PENDING', PAID: 'PAID' });
+// REFUNDED and VOID were added by ADR-0008 for cancelled and rejected orders.
+const PAYMENT_STATUS = Object.freeze({ PENDING: 'PENDING', PAID: 'PAID', REFUNDED: 'REFUNDED', VOID: 'VOID' });
 
 /**
  * Payment Component: FR-25 to FR-28, BR-12, BR-13.
@@ -30,6 +31,11 @@ class CashOnDeliveryStrategy {
     if (!cashCollected) return null;
     return { status: PAYMENT_STATUS.PAID, providerReference: `CASH-${order.orderId}` };
   }
+
+  /** ADR-0008: a cancelled or rejected cash order had nothing collected, so it is void. */
+  atCancellation() {
+    return { status: PAYMENT_STATUS.VOID, providerReference: null };
+  }
 }
 
 class EPaymentStrategy {
@@ -46,6 +52,16 @@ class EPaymentStrategy {
 
   atDelivery() {
     return null;
+  }
+
+  /**
+   * ADR-0008: a cancelled or rejected e-payment is refunded through the
+   * adapter. Only the sandbox exists, so this records the refund; how a real
+   * provider refunds (delay, fees) is UNRESOLVED (spec §19.7, refunds).
+   */
+  atCancellation({ order, payment }) {
+    const result = this.adapter.refund({ orderId: order.orderId, providerReference: payment.providerReference, amountMillimes: payment.amountMillimes });
+    return { status: PAYMENT_STATUS.REFUNDED, providerReference: result.providerReference };
   }
 }
 
@@ -104,7 +120,20 @@ function createPaymentComponent({ repos, clock, paymentAdapter }) {
     return result.status;
   }
 
-  return { resolveStrategy, assertMethodAvailable, recordAtCheckout, recordAtDelivery, PAYMENT_STATUS };
+  /**
+   * ADR-0008, inside the cancel / reject transaction: applies the strategy's
+   * cancellation step and projects it onto the order (D-03). If the provider
+   * refuses the refund, the caller's transaction rolls back and the order stays open.
+   */
+  function recordAtCancellation(order) {
+    const strategy = resolveStrategy(order.paymentMethod);
+    const payment = repos.orders.findCurrentPayment(order.orderId);
+    const result = strategy.atCancellation({ order, payment });
+    repos.orders.updatePaymentAndProject(payment, result.status, result.providerReference, clock.now().toISOString());
+    return result.status;
+  }
+
+  return { resolveStrategy, assertMethodAvailable, recordAtCheckout, recordAtDelivery, recordAtCancellation, PAYMENT_STATUS };
 }
 
 module.exports = { createPaymentComponent, CashOnDeliveryStrategy, EPaymentStrategy, PAYMENT_STATUS };

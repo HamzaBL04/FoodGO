@@ -218,7 +218,7 @@ input:focus, select:focus { border-color: var(--action); outline: none; box-shad
 @keyframes flash { from { box-shadow: 0 0 0 4px var(--action-ring); } to { box-shadow: 0 0 0 0 transparent; } }
 
 /* ---------- restaurant board ---------- */
-.board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; }
+.board { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 0.75rem; overflow-x: auto; padding-bottom: 0.5rem; }
 .column { background: var(--sunken); border-radius: var(--radius-l); padding: 0.6rem; min-height: 220px; }
 .column > h3 { font-size: var(--step-0); display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; padding: 0.4rem 0.45rem 0.7rem; margin: 0; }
 .column > h3 .chip { flex: none; background: var(--surface); }
@@ -295,3 +295,10 @@ table.data input[type='number'] { width: 5.5rem !important; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ADR-0008: orders that ended without delivery (cancelled, rejected, failed). */
+.closure { margin: 0.6rem 0 0; padding: 0.55rem 0.75rem; border-radius: var(--radius-m); background: var(--bad-pale); color: var(--bad); font-size: var(--step--1); }
+.ticket.closed { opacity: 0.72; box-shadow: none; }
+.reason-form { display: grid; gap: 0.45rem; margin-top: 0.6rem; }
+.reason-form select, .reason-form input { margin: 0; }
+.confirm-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }

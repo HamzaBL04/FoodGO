@@ -82,6 +82,12 @@ const schemas = {
     paymentMethod: z.enum(['CASH_ON_DELIVERY', 'E_PAYMENT']),
   }),
   confirmDelivery: z.object({ cashCollected: z.boolean().optional() }),
+
+  // ADR-0008: the code is checked against its list in the component (closeReasons.js).
+  closeWithReason: z.object({
+    reasonCode: z.string().min(2).max(40),
+    note: z.string().trim().max(200).optional(),
+  }),
 };
 
 module.exports = { schemas };

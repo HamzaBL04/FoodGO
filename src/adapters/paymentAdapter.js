@@ -25,6 +25,12 @@ function createSandboxPaymentAdapter() {
       if (!Number.isInteger(amountMillimes) || amountMillimes <= 0) throw new AppError('PAY-001', 'Invalid amount');
       return { status: 'CAPTURED', providerReference: `DEMOPAY-${orderId}-${crypto.randomBytes(3).toString('hex').toUpperCase()}` };
     },
+    /** Refunds a captured payment (ADR-0008). Returns the refund's reference. */
+    refund({ orderId, amountMillimes }) {
+      if (!state.available) throw new AppError('PAY-002');
+      if (!Number.isInteger(amountMillimes) || amountMillimes <= 0) throw new AppError('PAY-001', 'Invalid amount');
+      return { status: 'REFUNDED', providerReference: `DEMOPAY-REFUND-${orderId}-${crypto.randomBytes(3).toString('hex').toUpperCase()}` };
+    },
     // test and demo hooks
     setAvailable(value) {
       state.available = value;

@@ -19,6 +19,8 @@ function customerOrderRoutes({ components }) {
   });
   router.get('/', (req, res) => res.json({ orders: orders.listOwnOrders(req.principal) }));
   router.get('/:orderId', (req, res) => res.json({ order: orders.getOwnOrder(req.principal, req.params.orderId) }));
+  // ADR-0008 / US-29: cancel before the deadline, own orders only.
+  router.post('/:orderId/cancel', (req, res) => res.json({ order: orders.cancelOrder(req.principal, req.params.orderId) }));
 
   return router;
 }
@@ -35,6 +37,10 @@ function restaurantOrderRoutes({ components }) {
   });
   router.post('/:orderId/start-preparation', (req, res) => {
     res.json({ order: orders.startPreparation(req.principal, req.params.restaurantId, req.params.orderId) });
+  });
+  // ADR-0008: reject before assignment, with a reason the customer sees.
+  router.post('/:orderId/reject', validate(schemas.closeWithReason), (req, res) => {
+    res.json({ order: orders.rejectOrder(req.principal, req.params.restaurantId, req.params.orderId, req.valid) });
   });
   // FR-19: assign to one of this restaurant's own delivery personnel (Delivery Management).
   router.post('/:orderId/assign', validate(schemas.assign), (req, res) => {
