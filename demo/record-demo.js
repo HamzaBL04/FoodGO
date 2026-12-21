@@ -31,7 +31,7 @@ async function caption(page, text) {
       el = document.createElement('div');
       el.id = 'demo-caption';
       el.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:9999;max-width:92%;width:max-content;pointer-events:none;'
-        + 'background:rgba(29,43,79,.94);color:#fff;font:600 15px/1.35 "IBM Plex Sans",system-ui,sans-serif;'
+        + 'background:rgba(28,25,23,.94);color:#fff;font:600 15px/1.35 "Plus Jakarta Sans",system-ui,sans-serif;'
         + 'padding:10px 16px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;border-bottom:3px solid #e8a317';
       document.body.append(el);
     }

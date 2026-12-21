@@ -14,7 +14,7 @@ test('every role page and its script are served', async () => {
     assert.match(res.text, /<script type="module" src="\/js\/\w+\.js"><\/script>/);
   }
   for (const asset of ['/js/api.js', '/js/customer.js', '/js/signin.js', '/js/staff.js', '/css/app.css', '/css/signin.css',
-    '/fonts/ibm-plex-sans-latin-400-normal.woff2', '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
+    '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
     '/img/signin-lunch.webp', '/img/signin-kitchen.webp']) {
     assert.equal((await request(app).get(asset)).status, 200, asset);
   }
@@ -68,5 +68,16 @@ test('sign-in pages keep inputs labelled and demo accounts hidden until demo mod
       assert.match(html, new RegExp(`<label for="${id}"`), `${page}: #${id} has a visible label`);
     }
     assert.match(html, /class="demo" data-demo hidden/, `${page}: demo block starts hidden`);
+  }
+});
+
+test('signed-in pages share the sign-in font, and every font the CSS loads is served', async () => {
+  const { app } = createTestApp();
+  for (const sheet of ['/css/app.css', '/css/signin.css']) {
+    const css = (await request(app).get(sheet)).text;
+    assert.match(css, /font-family: 'Plus Jakarta Sans'/, sheet);
+    for (const [, font] of css.matchAll(/url\('(\/fonts\/[^']+)'\)/g)) {
+      assert.equal((await request(app).get(font)).status, 200, `${sheet} loads ${font}`);
+    }
   }
 });
