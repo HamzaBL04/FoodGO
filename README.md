@@ -39,7 +39,7 @@ npm install
 npm start
 ```
 
-Open **http://localhost:3000**. On first start the app creates a demo database with two restaurants, accounts and four weeks of order history. `npm run seed` resets it at any time.
+Open **http://localhost:3000** (customers) or **http://localhost:3000/staff** (restaurant staff, delivery, admin). On first start the app creates a demo database with two restaurants, accounts and four weeks of order history. `npm run seed` resets it at any time.
 
 ```bash
 npm test             # 100+ unit and integration tests
