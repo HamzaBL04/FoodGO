@@ -654,7 +654,7 @@ paths:
       operationId: getMyDeliveryTracking
       summary: Live delivery map and ETA for one of my orders
       description: |
-        ADR-0009 (PROPOSED). Returns the restaurant, snapshotted destination and
+        ADR-0009. Returns the restaurant, snapshotted destination and
         latest courier position for the customer's own order, plus an ETA from the
         offline routing fallback or optional OSRM. No ping history and no other
         customer's data (BR-15). CUSTOMER only.
@@ -927,7 +927,7 @@ paths:
       tags: [Restaurant, Orders]
       operationId: getRestaurantDeliveryTracking
       summary: Live delivery map and ETA for an order in my restaurant
-      description: ADR-0009 (PROPOSED). Same tracking view as the customer, for staff of the order's restaurant only (BR-15).
+      description: ADR-0009. Same tracking view as the customer, for staff of the order's restaurant only (BR-15).
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -1980,7 +1980,7 @@ paths:
       operationId: postDeliveryLocation
       summary: Share my live location while on the way
       description: |
-        ADR-0009 (PROPOSED). Optional opt-in from the courier's page while the
+        ADR-0009. Optional opt-in from the courier's page while the
         assignment is STARTED. Throttled to one stored ping per 4 seconds and 60
         HTTP requests per minute; coordinates outside the Lac 3 / ZI Le Kram
         bounding box are refused (VAL-001). Publishes `DeliveryLocationUpdated`
@@ -2048,7 +2048,7 @@ paths:
       tags: [Delivery]
       operationId: getMyAssignmentTracking
       summary: Live delivery map and ETA for my assignment
-      description: ADR-0009 (PROPOSED). Same tracking view as the customer, for the assigned courier only (BR-15).
+      description: ADR-0009. Same tracking view as the customer, for the assigned courier only (BR-15).
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -2358,8 +2358,7 @@ paths:
             ```
 
             The payload is deliberately minimal (`type`, `orderId`, `status`, `at`); clients
-            fetch details through the REST endpoints. `DeliveryLocationUpdated` (ADR-0009,
-            PROPOSED) also carries `latitude`, `longitude` and `etaMinutes`.
+            fetch details through the REST endpoints. `DeliveryLocationUpdated` (ADR-0009) also carries `latitude`, `longitude` and `etaMinutes`.
 
             | `type` | Raised when | `status` carried | Visible to |
             |---|---|---|---|
@@ -3259,8 +3258,7 @@ components:
         destinationLocation:
           type: object
           description: |
-            Optional device coordinates shared by the customer at checkout (ADR-0009,
-            PROPOSED). Snapshotted on the order; must lie inside the Lac 3 / ZI Le Kram
+            Optional device coordinates shared by the customer at checkout (ADR-0009). Snapshotted on the order; must lie inside the Lac 3 / ZI Le Kram
             bounding box (36.78–36.85 N, 10.15–10.28 E), otherwise VAL-001. When
             omitted, the workplace coordinates are used.
           required: [latitude, longitude]
@@ -3424,7 +3422,7 @@ components:
     DeliveryTracking:
       type: object
       description: |
-        ADR-0009 (PROPOSED). Map endpoints and latest courier position only —
+        ADR-0009. Map endpoints and latest courier position only —
         never a history of pings. `tileStyle` is OpenFreeMap Positron (no key).
       required: [orderId, status, live, mapAvailable, center, tileStyle, attribution, origin, destination, courier, distanceKm, etaMinutes, routeSource]
       properties:

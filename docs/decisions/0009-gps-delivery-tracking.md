@@ -1,6 +1,6 @@
 # 9. Live GPS delivery tracking and customer ETA
 
-- **Status:** PROPOSED by Ali Chamakh on 22 Dec 2026. **Hamza Ben Labiedh's sign-off is pending** (the team decision on GPS tracking is still marked UNRESOLVED in `AI_CONTEXT.md`). Implemented on branch `feat/gps-live-delivery` so the team can review a working proposal; do not treat it as accepted until Hamza confirms.
+- **Status:** Proposed by Ali Chamakh and accepted by Hamza Ben Labiedh on 22 Dec 2026. **Mohamed Krid's confirmation is not recorded yet.** Implemented in pull request #27. The points under "Still open" are not decided.
 - **Date:** 2026-12-22
 
 ## Context
@@ -23,7 +23,8 @@ The course project must run with **no paid API key, no sign-up and no credit car
 
 ## Still open
 
-- Hamza's approval of GPS tracking as a team decision (and of the opt-in / retention rules above).
+- Mohamed's confirmation of the rules above.
+- A map screen for restaurant staff (US-37): the route exists, the page does not.
 - Whether to publish accurate workplace pins or keep the approximate ones (privacy of workplace addresses).
 - Whether the 2-hour ping pruning is long enough for a complaint or audit trail.
 - Whether real OSRM traffic-aware routing should be enabled in deployment (FOSSGIS fair-use policy allows low volume only).
