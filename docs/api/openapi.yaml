@@ -118,7 +118,7 @@ paths:
       tags: [Auth]
       operationId: signIn
       summary: Password sign-in (staff, delivery, admin)
-      description: Signs in a STAFF, DELIVERY or ADMIN account with identity and password and sets the fg_session cookie (SDD §5.2.1, §5.3). Public.
+      description: Signs in a STAFF, DELIVERY or ADMIN account with identity and password and sets the fg_session cookie (SDD §5.2.1, §5.3). The role is not sent; it comes from the account, and the session in the response says which page to open. Public.
       security: []
       requestBody:
         required: true
@@ -127,7 +127,6 @@ paths:
             schema:
               $ref: '#/components/schemas/SignInRequest'
             example:
-              role: STAFF
               identity: staff@darlella.tn
               password: 'Staff#2026'
       responses:
@@ -2340,11 +2339,9 @@ components:
 
     SignInRequest:
       type: object
-      required: [role, identity, password]
+      description: The caller does not send a role; the server takes it from the account that owns the identity (any other field is ignored).
+      required: [identity, password]
       properties:
-        role:
-          type: string
-          enum: [STAFF, DELIVERY, ADMIN]
         identity:
           type: string
           minLength: 3

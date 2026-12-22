@@ -53,19 +53,38 @@ test('auth (unit): sessions are stored as hashes and resolve to a principal unti
   const platform = fakePlatform();
   const hashOf = (pw) => require('bcryptjs').hashSync(pw, 4);
   const repos = {
-    accounts: { findStaffByIdentity: () => ({ staffId: 's1', restaurantId: 'r1', fullName: 'S', credentialHash: hashOf('pw-12345'), status: 'ACTIVE' }) },
+    accounts: {
+      findStaffByIdentity: () => ({ staffId: 's1', restaurantId: 'r1', fullName: 'S', credentialHash: hashOf('pw-12345'), status: 'ACTIVE' }),
+      findDeliveryPersonByIdentity: () => null,
+      findAdminByIdentity: () => null,
+    },
     platform,
   };
   const c = fixedClock('2026-11-02T08:00:00+01:00');
   const auth = createAuthComponent({ repos, clock: c, sms: { send() {} }, config });
-  const { token } = auth.signInWithPassword({ role: 'STAFF', identity: 's@x.tn', password: 'pw-12345' });
+  const { token } = auth.signInWithPassword({ identity: 's@x.tn', password: 'pw-12345' });
   assert.ok(platform.findSession(sha256(token), c.now().toISOString()), 'only the hash is the key');
   assert.deepEqual(auth.authenticate(token), { role: 'STAFF', subjectId: 's1', restaurantId: 'r1' });
   assert.equal(auth.authenticate(null), null);
   c.advanceMinutes(12 * 60 + 1);
   assert.equal(auth.authenticate(token), null);
-  assert.throws(() => auth.signInWithPassword({ role: 'STAFF', identity: 's@x.tn', password: 'wrong' }), (e) => e.code === 'AUTH-001');
+  assert.throws(() => auth.signInWithPassword({ identity: 's@x.tn', password: 'wrong' }), (e) => e.code === 'AUTH-001');
   assert.equal(platform.audits.at(-1).action, 'AUTH_FAILED');
+});
+
+test('auth (unit): an identity found under two roles fails closed', () => {
+  const platform = fakePlatform();
+  const hash = require('bcryptjs').hashSync('pw-12345', 4);
+  const repos = {
+    accounts: {
+      findStaffByIdentity: () => ({ staffId: 's1', restaurantId: 'r1', fullName: 'S', credentialHash: hash, status: 'ACTIVE' }),
+      findDeliveryPersonByIdentity: () => ({ deliveryPersonId: 'd1', restaurantId: 'r1', fullName: 'D', credentialHash: hash, status: 'ACTIVE' }),
+      findAdminByIdentity: () => null,
+    },
+    platform,
+  };
+  const auth = createAuthComponent({ repos, clock: fixedClock('2026-11-02T08:00:00+01:00'), sms: { send() {} }, config });
+  assert.throws(() => auth.signInWithPassword({ identity: 'same', password: 'pw-12345' }), (e) => e.code === 'AUTH-001');
 });
 
 test('customer (unit): membership must be active and eligible (BR-04, BR-16)', () => {

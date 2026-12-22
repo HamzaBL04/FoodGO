@@ -42,3 +42,10 @@ test('API documentation is served from docs/api/openapi.yaml', async () => {
   assert.equal(ui.status, 200);
   assert.match(ui.text, /swagger-ui/);
 });
+
+test('the sign-in page has no role picker: one form for staff, couriers and admins', async () => {
+  const { app } = createTestApp();
+  const res = await request(app).get('/');
+  assert.doesNotMatch(res.text, /name="role"/);
+  assert.match(res.text, /id="password-signin"/);
+});

@@ -7,7 +7,7 @@ const request = require('supertest');
 
 test('staff signs in with password and gets a restaurant-bound session', async () => {
   const { app, seed } = createTestApp();
-  const res = await request(app).post('/api/v1/auth/signin').send({ role: 'STAFF', ...DEMO_ACCOUNTS.darLellaStaff });
+  const res = await request(app).post('/api/v1/auth/signin').send(DEMO_ACCOUNTS.darLellaStaff);
   assert.equal(res.status, 200);
   assert.equal(res.body.session.role, 'STAFF');
   assert.equal(res.body.session.restaurantId, seed.darLella.restaurantId);
@@ -17,22 +17,40 @@ test('staff signs in with password and gets a restaurant-bound session', async (
 
 test('AUTH-001: wrong password and unknown identity get the same answer', async () => {
   const { app } = createTestApp();
-  const wrong = await request(app).post('/api/v1/auth/signin').send({ role: 'STAFF', identity: 'staff@darlella.tn', password: 'nope' });
-  const unknown = await request(app).post('/api/v1/auth/signin').send({ role: 'STAFF', identity: 'ghost@x.tn', password: 'nope' });
+  const wrong = await request(app).post('/api/v1/auth/signin').send({ identity: 'staff@darlella.tn', password: 'nope' });
+  const unknown = await request(app).post('/api/v1/auth/signin').send({ identity: 'ghost@x.tn', password: 'nope' });
   assert.equal(wrong.status, 401);
   assert.equal(unknown.status, 401);
   assert.deepEqual(wrong.body, unknown.body);
 });
 
-test('a staff identity cannot sign in under another role', async () => {
+test('one sign-in form: the role comes from the account, not from the person', async () => {
+  const { app, seed } = createTestApp();
+  const cases = [
+    [DEMO_ACCOUNTS.darLellaStaff, 'STAFF', seed.darLella.restaurantId],
+    [DEMO_ACCOUNTS.karim, 'DELIVERY', seed.darLella.restaurantId],
+    [DEMO_ACCOUNTS.admin, 'ADMIN', null],
+  ];
+  for (const [account, role, restaurantId] of cases) {
+    const res = await request(app).post('/api/v1/auth/signin').send(account);
+    assert.equal(res.status, 200, account.identity);
+    assert.equal(res.body.session.role, role, account.identity);
+    assert.equal(res.body.session.restaurantId, restaurantId, account.identity);
+  }
+});
+
+test('a role sent by the client is ignored, so nobody can sign in as a higher role', async () => {
   const { app } = createTestApp();
   const res = await request(app).post('/api/v1/auth/signin').send({ role: 'ADMIN', ...DEMO_ACCOUNTS.darLellaStaff });
-  assert.equal(res.status, 401);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.session.role, 'STAFF');
+  const monitor = await request(app).get('/api/v1/admin/monitor').set('Authorization', `Bearer ${res.body.token}`);
+  assert.equal(monitor.status, 403);
 });
 
 test('VAL-001: invalid sign-in payload is rejected before the component', async () => {
   const { app } = createTestApp();
-  const res = await request(app).post('/api/v1/auth/signin').send({ role: 'ROOT', identity: 'x', password: '' });
+  const res = await request(app).post('/api/v1/auth/signin').send({ identity: 'x', password: '' });
   assert.equal(res.status, 400);
   assert.equal(res.body.error.code, 'VAL-001');
 });
@@ -123,7 +141,7 @@ test('FR-29: admin creates a restaurant and provisions its staff, who can then s
     .send({ restaurantId, identity: 'staff@sfaxgrill.tn', fullName: 'Again', password: 'Sfax#2026!' });
   assert.equal(dup.status, 400);
 
-  const login = await request(app).post('/api/v1/auth/signin').send({ role: 'STAFF', identity: 'staff@sfaxgrill.tn', password: 'Sfax#2026!' });
+  const login = await request(app).post('/api/v1/auth/signin').send({ identity: 'staff@sfaxgrill.tn', password: 'Sfax#2026!' });
   assert.equal(login.status, 200);
   assert.equal(login.body.session.restaurantId, restaurantId);
 

@@ -12,7 +12,6 @@ const serviceZone = z.enum(ZONE_CODES, { message: 'FoodGO serves only Lac 3 / Zo
 
 const schemas = {
   signIn: z.object({
-    role: z.enum(['STAFF', 'DELIVERY', 'ADMIN']),
     identity,
     password: z.string().min(1).max(128),
   }),
