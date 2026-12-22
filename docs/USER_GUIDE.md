@@ -23,6 +23,9 @@ On **Partner sign in**, enter your email and password.
 - **Today's orders** — a board with one column per stage. New orders appear on their own.
   - **Start preparing** moves an order to *Being prepared*.
   - Choose a delivery person in the drop-down and click **Assign**. Only your own team appears.
+- **Kitchen Day** — how many of each dish today's orders add up to, so nobody counts tickets. Cancelled and rejected orders are left out, and the numbers change on their own when an order arrives.
+  - **Plan** opens before your deadline: what has been ordered so far, beside the forecast for today.
+  - **Cook** opens after your deadline: one large number per dish, readable from across the kitchen. You can switch between the two at any time.
 - **Prep forecast** — how many of each dish to expect for your next service, with a range and a confidence label, plus advice for the kitchen. It is advice: you decide what to cook. The "How reliable is it?" box shows how far off it has been recently.
 - **Menu** — add dishes, change prices (orders already placed keep their price), switch a dish off when you run out, or remove it.
 - **Customers** — register a customer in person: name, phone, workplace. Tick **I checked their identity in person**. Untick **They belong to an organization we serve** if they do not meet your rule. Use the switch in the list to stop or allow someone ordering later. If their workplace is missing, add it under *Missing workplace?* (its zone is Lac 3 / Zone Industrielle Le Kram; FoodGO does not serve other areas).

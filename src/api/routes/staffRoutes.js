@@ -49,6 +49,9 @@ function staffRoutes({ components }) {
     res.json({ forecast: await components.forecast.getForecast(req.principal, rid(req)) });
   });
 
+  // US-35: today's totals per dish for the kitchen, read only.
+  router.get('/kitchen', (req, res) => res.json({ kitchen: components.kitchen.getKitchenDay(rid(req)) }));
+
   router.get('/delivery-personnel', (req, res) => res.json({ deliveryPersonnel: rm.listDeliveryPersonnel(rid(req)) }));
   router.post('/delivery-personnel', validate(schemas.deliveryPerson), (req, res) => {
     res.status(201).json({ deliveryPerson: rm.provisionDeliveryPerson(req.principal, rid(req), req.valid) });

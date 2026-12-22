@@ -15,6 +15,7 @@
   <main class="page">
     <nav class="tabs" role="tablist">
       <button data-tab="orders" role="tab">Today's orders</button>
+      <button data-tab="kitchen" role="tab">Kitchen Day</button>
       <button data-tab="forecast" role="tab">Prep forecast</button>
       <button data-tab="menu" role="tab">Menu</button>
       <button data-tab="customers" role="tab">Customers</button>
@@ -28,6 +29,18 @@
         <p class="muted" id="board-summary" style="margin:0;text-align:right"></p>
       </div>
       <div class="board" id="board"></div>
+    </section>
+
+    <section data-view="kitchen" id="kitchen" hidden>
+      <div class="kitchen-head">
+        <h1 id="kitchen-title">Kitchen</h1>
+        <div class="tabs" role="tablist" aria-label="Kitchen view">
+          <button data-kitchen-view="plan" role="tab" aria-controls="kitchen-body">Plan</button>
+          <button data-kitchen-view="cook" role="tab" aria-controls="kitchen-body">Cook</button>
+        </div>
+      </div>
+      <p id="kitchen-status" role="status"></p>
+      <div id="kitchen-body" role="tabpanel"></div>
     </section>
 
     <section data-view="forecast" hidden><div id="forecast"></div></section>
