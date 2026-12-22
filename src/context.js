@@ -15,7 +15,9 @@ const { createNotificationComponent } = require('./components/notificationCompon
 const { createOrderManagement } = require('./components/orderManagement');
 const { createDeliveryManagement } = require('./components/deliveryManagement');
 const { createAnthropicAdapter } = require('./adapters/llmAdapter');
+const { createRoutingAdapter } = require('./adapters/routingAdapter');
 const { createForecastComponent } = require('./components/forecastComponent');
+const { createDeliveryTracking } = require('./components/deliveryTracking');
 
 /**
  * Composition root: wires repositories, adapters and business components.
@@ -28,6 +30,7 @@ function createContext({ db, clock = systemClock(), adapters = {}, config = defa
   const notificationAdapter = adapters.notification || createSandboxNotificationAdapter({ log: !config.isTest });
   const logger = config.isTest ? { error: () => {} } : console;
   const llm = adapters.llm || createAnthropicAdapter({ apiKey: config.anthropicApiKey, model: config.anthropicModel });
+  const routing = adapters.routing || createRoutingAdapter({ osrmUrl: config.osrmUrl, logger });
 
   const auth = createAuthComponent({ repos, clock, sms, config });
   const admin = createAdminComponent({ repos, clock, auth });
@@ -38,13 +41,14 @@ function createContext({ db, clock = systemClock(), adapters = {}, config = defa
   const orders = createOrderManagement({ repos, clock, customer, payments, notifications });
   const delivery = createDeliveryManagement({ repos, clock, orders, payments, notifications });
   const forecast = createForecastComponent({ repos, clock, llm, logger });
+  const tracking = createDeliveryTracking({ repos, clock, notifications, routing });
 
   return {
     config,
     clock,
     repos,
-    adapters: { sms, payment: paymentAdapter, notification: notificationAdapter, llm },
-    components: { auth, admin, restaurantManagement, customer, notifications, payments, orders, delivery, forecast },
+    adapters: { sms, payment: paymentAdapter, notification: notificationAdapter, llm, routing },
+    components: { auth, admin, restaurantManagement, customer, notifications, payments, orders, delivery, forecast, tracking },
   };
 }
 

@@ -11,6 +11,7 @@ const EVENTS = Object.freeze({
   DELIVERY_STATUS_CHANGED: 'DeliveryStatusChanged', // E-04
   PAYMENT_STATUS_CHANGED: 'PaymentStatusChanged', // E-05
   ORDER_STATUS_CHANGED: 'OrderStatusChanged',
+  DELIVERY_LOCATION_UPDATED: 'DeliveryLocationUpdated', // ADR-0009, BR-15-scoped
 });
 
 /**

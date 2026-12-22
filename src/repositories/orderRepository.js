@@ -28,9 +28,11 @@ const QUEUE_SELECT = `SELECT o.*, c.full_name AS customer_name, c.phone_number A
 function createOrderRepository(db) {
   const st = {
     insertOrder: db.prepare(`INSERT INTO orders (order_id, customer_id, restaurant_id, status, total_millimes,
-        payment_method, payment_status, created_at, service_date, deadline_snapshot, updated_at, client_request_id)
+        payment_method, payment_status, created_at, service_date, deadline_snapshot, updated_at, client_request_id,
+        destination_lat, destination_lng, destination_source)
       VALUES (@orderId, @customerId, @restaurantId, @status, @totalMillimes, @paymentMethod, @paymentStatus,
-        @createdAt, @serviceDate, @deadlineSnapshot, @createdAt, @clientRequestId)`),
+        @createdAt, @serviceDate, @deadlineSnapshot, @createdAt, @clientRequestId,
+        @destinationLat, @destinationLng, @destinationSource)`),
     orderByRequest: db.prepare('SELECT order_id FROM orders WHERE customer_id = ? AND client_request_id = ?'),
     insertItem: db.prepare(`INSERT INTO order_item (order_item_id, order_id, menu_item_id, name_snapshot, quantity, unit_price_millimes)
       VALUES (@orderItemId, @orderId, @menuItemId, @nameSnapshot, @quantity, @unitPriceMillimes)`),
@@ -81,10 +83,32 @@ function createOrderRepository(db) {
     updateAssignment: db.prepare(`UPDATE delivery_assignment SET status = @status,
         started_at = COALESCE(@startedAt, started_at), completed_at = COALESCE(@completedAt, completed_at)
       WHERE assignment_id = @assignmentId AND restaurant_id = @restaurantId`),
+
+    // ADR-0009: live tracking. No ping history is ever returned to a client;
+    // only the latest ping is read, and old rows are pruned.
+    trackingContext: db.prepare(`SELECT o.order_id, o.customer_id, o.restaurant_id, o.status AS order_status,
+        o.destination_lat, o.destination_lng, o.destination_source,
+        r.name AS restaurant_name, r.latitude AS restaurant_lat, r.longitude AS restaurant_lng,
+        org.name AS organization_name,
+        a.assignment_id, a.status AS assignment_status, a.delivery_person_id
+      FROM orders o
+      JOIN restaurant r ON r.restaurant_id = o.restaurant_id
+      JOIN customer c ON c.customer_id = o.customer_id
+      JOIN organization org ON org.organization_id = c.organization_id
+      LEFT JOIN delivery_assignment a ON a.order_id = o.order_id
+      WHERE o.order_id = ?`),
+    insertPing: db.prepare(`INSERT INTO delivery_location_ping
+        (ping_id, assignment_id, delivery_person_id, latitude, longitude, accuracy_m, recorded_at)
+      VALUES (@pingId, @assignmentId, @deliveryPersonId, @latitude, @longitude, @accuracyMeters, @recordedAt)`),
+    latestPing: db.prepare(`SELECT * FROM delivery_location_ping
+      WHERE assignment_id = ? ORDER BY recorded_at DESC, rowid DESC LIMIT 1`),
+    prunePings: db.prepare('DELETE FROM delivery_location_ping WHERE assignment_id = ? AND recorded_at < ?'),
   };
 
   return {
-    insertOrder: (o) => st.insertOrder.run({ clientRequestId: null, ...o }),
+    insertOrder: (o) => st.insertOrder.run({
+      clientRequestId: null, destinationLat: null, destinationLng: null, destinationSource: null, ...o,
+    }),
     findOrderIdByRequest: (customerId, clientRequestId) => st.orderByRequest.get(customerId, clientRequestId)?.order_id || null,
     insertOrderItem: (i) => st.insertItem.run(i),
     listItems: (orderId) => mapRows(st.itemsForOrder.all(orderId)),
@@ -153,6 +177,11 @@ function createOrderRepository(db) {
       requireScope(a.restaurantId);
       return st.updateAssignment.run({ startedAt: null, completedAt: null, ...a });
     },
+
+    findTrackingContext: (orderId) => mapRow(st.trackingContext.get(orderId)),
+    insertPing: (p) => st.insertPing.run({ accuracyMeters: null, ...p }),
+    findLatestPing: (assignmentId) => mapRow(st.latestPing.get(assignmentId)),
+    prunePings: (assignmentId, beforeIso) => st.prunePings.run(assignmentId, beforeIso),
   };
 }
 

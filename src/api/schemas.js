@@ -73,6 +73,8 @@ const schemas = {
   }),
   assign: z.object({ deliveryPersonId: z.string().min(3) }),
 
+  // ADR-0009: optional device coordinates at checkout, checked against the
+  // service-area bounding box in Order Management.
   submitOrder: z.object({
     restaurantId: z.string().min(3),
     items: z
@@ -80,6 +82,14 @@ const schemas = {
       .min(1, 'an order needs at least one item')
       .max(30),
     paymentMethod: z.enum(['CASH_ON_DELIVERY', 'E_PAYMENT']),
+    destinationLocation: z
+      .object({ latitude: z.number().finite(), longitude: z.number().finite() })
+      .optional(),
+  }),
+  locationPing: z.object({
+    latitude: z.number().finite().min(-90).max(90),
+    longitude: z.number().finite().min(-180).max(180),
+    accuracyMeters: z.number().nonnegative().max(5000).optional(),
   }),
   confirmDelivery: z.object({ cashCollected: z.boolean().optional() }),
 

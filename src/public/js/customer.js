@@ -1,14 +1,24 @@
 import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, sunTrack, STATUS_STEPS, statusChip, paymentChip, isClosed, closureNote, CLOSED_LABELS } from './api.js';
+import { createDeliveryMap, etaBadge } from './map.js';
 
 const session = await requireSession('CUSTOMER');
 mountTopbar(session, 'Customer');
 
-const state = { restaurants: [], menu: null, cart: new Map(), view: 'restaurants', requestKey: null };
+const state = {
+  restaurants: [], menu: null, cart: new Map(), view: 'restaurants', requestKey: null,
+  destinationLocation: null, tracking: null, trackingOrderId: null,
+};
+let activeMap = null;
 const $ = (s) => document.querySelector(s);
 
 const select = tabs((name) => {
   state.view = name;
   $('#cartbar').hidden = true;
+  if (name !== 'orders' && activeMap) {
+    activeMap.destroy();
+    activeMap = null;
+    state.trackingOrderId = null;
+  }
   if (name === 'restaurants') loadRestaurants();
   if (name === 'orders') loadOrders();
 });
@@ -132,9 +142,11 @@ async function placeOrder() {
         restaurantId: state.menu.restaurant.restaurantId,
         items: [...state.cart.entries()].map(([menuItemId, quantity]) => ({ menuItemId, quantity })),
         paymentMethod,
+        ...(state.destinationLocation ? { destinationLocation: state.destinationLocation } : {}),
       },
     });
     state.cart.clear();
+    state.destinationLocation = null;
     toast(`Order ${order.orderId} placed. Total ${tnd(order.total)}.`);
     select('orders');
   } catch (err) {
@@ -169,6 +181,12 @@ function orderCard(o, flashId) {
     <p><strong>${tnd(o.total)}</strong> ${paymentChip(o.paymentMethod, o.paymentStatus)}</p>
     ${o.delivery ? `<p class="muted">Delivery person: ${esc(o.delivery.deliveryPersonName)}${o.delivery.completedAt ? `, delivered at ${time(o.delivery.completedAt)}` : ''}</p>` : ''}
     ${isClosed(o.status) ? closureNote(o.closure) : progress(o.status)}
+    ${o.status === 'OUT_FOR_DELIVERY' && (!state.trackingOrderId || state.trackingOrderId === o.orderId)
+      ? `<div class="tracking-panel" data-tracking="${esc(o.orderId)}">
+          <div class="tracking-head"><strong>Follow your delivery</strong><span class="eta-slot">${state.trackingOrderId === o.orderId ? etaBadge(state.tracking) : ''}</span></div>
+          <div class="delivery-map" data-tracking-map="${esc(o.orderId)}"></div>
+          <small class="muted" style="padding:.35rem .75rem;display:block" data-tracking-attribution>© OpenMapTiles · © OpenStreetMap contributors</small>
+        </div>` : ''}
     ${cancelControl(o)}
   </article>`;
 }
@@ -186,9 +204,50 @@ async function loadOrders(flashId) {
           <tr><td><strong>${esc(o.orderId)}</strong><br><span class="muted">${esc(o.serviceDate)}, ${esc(o.restaurantName)}</span></td>
           <td>${o.items.map((i) => `${i.quantity} × ${esc(i.name)}`).join(', ')}${isClosed(o.status) ? `<br>${statusChip(o.status)}` : ''}</td><td class="num">${tnd(o.total)}</td></tr>`).join('')}</table>` : '');
     wireCancel();
+    mountOrderTracking();
   } catch (err) {
     showError(err);
   }
+}
+
+// ADR-0009: one live map at a time for the order currently out for delivery.
+async function mountOrderTracking() {
+  const panel = document.querySelector('[data-tracking]');
+  if (!panel) {
+    if (activeMap) activeMap.destroy();
+    activeMap = null;
+    state.trackingOrderId = null;
+    state.tracking = null;
+    return;
+  }
+  const id = panel.dataset.tracking;
+  if (activeMap && state.trackingOrderId === id) return;
+  if (activeMap) activeMap.destroy();
+  activeMap = null;
+  state.trackingOrderId = id;
+  try {
+    const { tracking } = await api(`/customer/orders/${encodeURIComponent(id)}/tracking`);
+    if (state.trackingOrderId !== id || state.view !== 'orders') return;
+    state.tracking = tracking;
+    panel.querySelector('.eta-slot').innerHTML = etaBadge(tracking);
+    if (tracking.attribution) panel.querySelector('[data-tracking-attribution]').textContent = tracking.attribution;
+    activeMap = createDeliveryMap(panel.querySelector('[data-tracking-map]'), tracking);
+  } catch {
+    panel.querySelector('[data-tracking-map]').innerHTML = '<div class="map-fallback"><strong>Map unavailable</strong></div>';
+  }
+}
+
+function applyLocationEvent(event) {
+  if (event.orderId !== state.trackingOrderId || !state.tracking) return;
+  state.tracking = {
+    ...state.tracking,
+    live: true,
+    courier: { lat: event.latitude, lng: event.longitude, at: event.at },
+    etaMinutes: event.etaMinutes ?? state.tracking.etaMinutes,
+  };
+  const panel = document.querySelector('[data-tracking]');
+  if (panel) panel.querySelector('.eta-slot').innerHTML = etaBadge(state.tracking);
+  if (activeMap) activeMap.update(state.tracking);
 }
 
 function wireCancel() {
@@ -217,8 +276,27 @@ function wireCancel() {
 const statusName = (status) => CLOSED_LABELS[status] || (STATUS_STEPS.find(([s]) => s === status) || [null, status])[1];
 
 onLiveEvents((type, event) => {
+  if (type === 'DeliveryLocationUpdated') {
+    applyLocationEvent(event);
+    return;
+  }
   if (state.view === 'orders') loadOrders(event.orderId);
   if (type === 'OrderStatusChanged') toast(`Order ${event.orderId}: ${statusName(event.status)}`);
+});
+
+$('#share-checkout-location').addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    toast('This browser cannot share your location.', 'error');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      state.destinationLocation = { latitude: position.coords.latitude, longitude: position.coords.longitude };
+      $('#checkout-location-status').textContent = 'Location attached to this order';
+    },
+    () => toast('Location unavailable. Your workplace address will be used instead.', 'error'),
+    { enableHighAccuracy: true, timeout: 10000 },
+  );
 });
 
 $('#back').addEventListener('click', () => select('restaurants'));

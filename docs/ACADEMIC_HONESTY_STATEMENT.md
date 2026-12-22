@@ -10,6 +10,7 @@
 | Lab 3 software specification, Lab 4 software design document | The team (Hamza Ben Labiedh, Ali Chamakh, Mohamed Krid), with AI assistance through the course master prompts |
 | Midterm MVP implementation, tests, CI, UML, documentation, demo video (1 Nov 2026) | Hamza Ben Labiedh, directing an AI coding agent (Claude, Anthropic) that generated most of the code and text |
 | Product decisions during the implementation (scope, withdrawing assumption A-13, stack) | Hamza Ben Labiedh |
+| Live GPS delivery tracking proposal (branch `feat/gps-live-delivery`, ADR-0009 marked PROPOSED, code, tests, docs) | Ali Chamakh, directing an AI coding agent that generated most of the code and text; Hamza Ben Labiedh's sign-off on the GPS decision is still pending |
 
 The commit history and `docs/ai/AI_USAGE_LOG.md` (including the verbatim prompts) are the evidence for this table.
 

@@ -302,3 +302,22 @@ table.data input[type='number'] { width: 5.5rem !important; }
 .reason-form { display: grid; gap: 0.45rem; margin-top: 0.6rem; }
 .reason-form select, .reason-form input { margin: 0; }
 .confirm-row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-top: 0.75rem; }
+
+/* ADR-0009: live delivery map (MapLibre GL JS v6 + OpenFreeMap Positron). */
+.tracking-panel { margin-top: 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-m); overflow: hidden; background: var(--surface); }
+.tracking-head { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 0.65rem 0.85rem; background: var(--sunken); border-bottom: 1px solid var(--line); }
+.tracking-head strong { font-size: var(--step--1); }
+.delivery-map { width: 100%; height: 270px; background: #e9e7e4; position: relative; }
+.delivery-map .maplibregl-ctrl-attrib { font-size: 0.65rem; }
+.map-fallback { height: 100%; display: grid; align-content: center; gap: 0.35rem; padding: 1rem; text-align: center; color: var(--ink-soft); font-size: var(--step--1); }
+.map-fallback strong { color: var(--ink); }
+.map-fallback p { margin: 0; }
+.eta-badge { display: inline-flex; align-items: baseline; gap: 0.25rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: var(--action-pale); color: var(--action); font-size: var(--step--1); font-weight: 600; }
+.eta-badge small { font-weight: 400; color: var(--ink-soft); }
+.map-pin { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(28, 25, 23, .35); cursor: pointer; }
+.map-pin.pin-origin { background: var(--ink); }
+.map-pin.pin-destination { background: var(--ok); }
+.map-pin.pin-courier { background: var(--action); width: 20px; height: 20px; box-shadow: 0 0 0 6px rgba(194, 65, 12, .2), 0 1px 6px rgba(28, 25, 23, .35); }
+.location-share { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; }
+.location-share .muted { margin: 0; font-size: var(--step--1); }
+.location-status { font-size: var(--step--1); color: var(--ok); font-weight: 600; }

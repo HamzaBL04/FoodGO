@@ -37,10 +37,11 @@ const hash = (pw) => bcrypt.hashSync(pw, config.bcryptRounds);
 // FR-32 / BR-17: every demo workplace is in Lac 3 / Zone Industrielle Le Kram.
 // The names are fictional.
 function seedOrganizations(repos) {
+  // ADR-0009: approximate coordinates inside Lac 3 / Zone Industrielle Le Kram.
   const orgs = {
-    lac3Tower: { organizationId: newId('org'), name: 'Lac 3 Business Tower', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM' },
-    lac3TechHub: { organizationId: newId('org'), name: 'Lac 3 Tech Hub', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM' },
-    kramTextile: { organizationId: newId('org'), name: 'Kram Textile Works', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM' },
+    lac3Tower: { organizationId: newId('org'), name: 'Lac 3 Business Tower', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8065, longitude: 10.1815 },
+    lac3TechHub: { organizationId: newId('org'), name: 'Lac 3 Tech Hub', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8102, longitude: 10.1905 },
+    kramTextile: { organizationId: newId('org'), name: 'Kram Textile Works', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8135, longitude: 10.2280 },
   };
   Object.values(orgs).forEach((o) => repos.customers.insertOrganization(o));
   return orgs;
@@ -67,7 +68,7 @@ const MENUS = {
   ],
 };
 
-function seedRestaurant(repos, { name, deadline, address, zone, menu }) {
+function seedRestaurant(repos, { name, deadline, address, zone, latitude, longitude, menu }) {
   const restaurantId = newId('rst');
   repos.restaurants.insert({
     restaurantId,
@@ -77,6 +78,8 @@ function seedRestaurant(repos, { name, deadline, address, zone, menu }) {
     ePaymentEnabled: 1,
     address,
     serviceZone: zone,
+    latitude,
+    longitude,
   });
   const menuId = newId('menu');
   repos.restaurants.insertMenu(menuId, restaurantId);
@@ -234,6 +237,8 @@ function seedDemoData(repos, { clock, historyDays = 28 } = {}) {
       deadline: '23:30', // demo setting: open almost all day so the app can be tried any time
       address: 'Les Berges du Lac, Tunis',
       zone: 'LAC3_ZI_KRAM',
+      latitude: 36.8072,
+      longitude: 10.1865,
       menu: MENUS.darLella,
     });
     const kramSnack = seedRestaurant(repos, {
@@ -241,6 +246,8 @@ function seedDemoData(repos, { clock, historyDays = 28 } = {}) {
       deadline: '10:30', // a real morning deadline, to see BR-01 refuse late orders
       address: 'Le Kram, Tunis',
       zone: 'LAC3_ZI_KRAM',
+      latitude: 36.8118,
+      longitude: 10.2265,
       menu: MENUS.kramSnack,
     });
 

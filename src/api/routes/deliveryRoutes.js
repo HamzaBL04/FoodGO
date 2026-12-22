@@ -1,6 +1,7 @@
 'use strict';
 
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const { requireRole, validate } = require('../middleware');
 const { schemas } = require('../schemas');
 
@@ -8,10 +9,18 @@ const { schemas } = require('../schemas');
  * /delivery/... — Delivery Interface (SDD §5.1.4). Delivery person only;
  * every action is authorised against the caller's own assignment (BR-08).
  */
-function deliveryRoutes({ components }) {
+function deliveryRoutes({ components, config }) {
   const router = express.Router();
-  const { delivery } = components;
+  const { delivery, tracking } = components;
   router.use(requireRole('DELIVERY'));
+  // ADR-0009: cap location pings per courier even if watchPosition is misconfigured.
+  const pingLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: config?.isTest ? 10000 : 60,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: { code: 'DEL-001', message: 'Too many location updates' } },
+  });
 
   router.get('/assignments', (req, res) => res.json({ assignments: delivery.listMyAssignments(req.principal) }));
   router.get('/assignments/:assignmentId', (req, res) => {
@@ -26,6 +35,18 @@ function deliveryRoutes({ components }) {
   // ADR-0008 / US-20: the assignee records a failed delivery, with a reason.
   router.post('/assignments/:assignmentId/fail', validate(schemas.closeWithReason), (req, res) => {
     res.json({ assignment: delivery.failDelivery(req.principal, req.params.assignmentId, req.valid) });
+  });
+  // ADR-0009: live courier location ping (own, started assignment only).
+  router.post('/assignments/:assignmentId/location', pingLimiter, validate(schemas.locationPing), (req, res) => {
+    res.json({ location: tracking.recordPing(req.principal, req.params.assignmentId, req.valid) });
+  });
+  router.get('/assignments/:assignmentId/tracking', async (req, res, next) => {
+    try {
+      const assignment = delivery.getAssignmentDetail(req.principal, req.params.assignmentId);
+      res.json({ tracking: await tracking.getTracking(req.principal, assignment.order.orderId) });
+    } catch (err) {
+      next(err);
+    }
   });
 
   return router;

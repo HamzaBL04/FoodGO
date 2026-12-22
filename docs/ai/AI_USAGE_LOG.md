@@ -7,6 +7,7 @@ Required by the CS 488 submission checklist: "AI usage log (tools used, prompts,
 | Tool | Provider | Used for |
 |---|---|---|
 | Claude (agentic session in the Claude app, model family Claude Opus) | Anthropic | Implementation, tests, CI, UML (Mermaid), documentation, demo-video script, backlog draft |
+| OpenCode (Big Pickle, local coding agent) | OpenCode | GPS Phase 2 increment on branch `feat/gps-live-delivery`: implementation, tests, lint/coverage/traceability fixes, ADR-0009 and documentation |
 | Claude API (`claude-haiku-5-5`, optional at runtime) | Anthropic | **Inside the product**: writes the short prep note on the forecast screen when `ANTHROPIC_API_KEY` is set (FR-31) |
 | Course master prompts (Lab 3 elicitation and specification) | CS 488 course material | Lab 3 specification and Lab 4 SDD — completed by the team before this log; the team's own records for those labs apply |
 
@@ -16,7 +17,7 @@ Required by the CS 488 submission checklist: "AI usage log (tools used, prompts,
 - **Edited**: AI draft that a team member changed in substance.
 - **Human**: written or decided by a team member.
 
-Every AI-assisted commit carries a `Co-Authored-By: Claude` trailer, and every pull request description ends with an "AI disclosure" section. `git log --grep "Co-Authored-By: Claude"` lists them.
+Every AI-assisted commit carries a `Co-Authored-By:` trailer (earlier commits name Claude Opus 5.5; the GPS increment names OpenCode / Big Pickle), and every pull request description ends with an "AI disclosure" section. `git log --grep "Co-Authored-By:"` lists them.
 
 ## Log
 
@@ -41,6 +42,7 @@ Every AI-assisted commit carries a `Co-Authored-By: Claude` trailer, and every p
 | 1 Nov 2026 | PR #14 service area | "Narrow the product to Lac 3 and Zone Industrielle Le Kram, to avoid heavy lunchtime traffic there: record the decision, enforce it in code, move the demo data, update every document and the demo video." | ADR-0007, FR-32/BR-17, `src/domain/serviceArea.js`, migration 003, 9 tests, docs, re-recorded video | Direct, then corrected | **The service area and its purpose are Hamza's decision.** The AI first modelled Lac 3 and Zone Industrielle Le Kram as two zones; Hamza corrected it (prompt 8: they are the same zone) and it was remodelled as one area. The AI's reading that restaurants must also be inside the area was confirmed by Hamza (prompt 9) |
 | 21 Dec 2026 | Single sign-in | "in the ready demo, there is an interface where we have to choose which type of account we are logging in (eg. delivery, admin etc...) and that is not how apps work." / "yes start right now" | `auth.js` finds the account by identity and takes the role from it; role picker removed from the sign-in page; tests, OpenAPI, changelog | Direct | **Hamza raised the problem and approved the change.** The AI checked first that role authorization itself was already enforced (12 forbidden requests refused), chose to keep customers on phone + SMS code, and to fail closed if an identity ever exists under two roles. The unmerged `feat/role-choice-signin` branch (a role choice screen) is superseded |
 | 21 Dec 2026 | Sign-in redesign | "First interface says clearly part of the text area where you can apply as a customer. Another text area where you can apply as a different staff, admin ... that should not be how a delivery app work. Then we will redesign the interface on Figma first." / "apply this skill" (ui-ux-pro-max) / an Instagram reel on portfolio animations, "redesign it using the skill" / "really nice, now lets apply this to our app" | Figma file (v1), clickable design canvas (v2), then `index.html`, new `staff.html`, `signin.js`, `staff.js`, `signin.css`, tests, docs | Direct, then redesigned | **Hamza asked for the split, rejected v1 (too much text) and approved v2 before any code.** The AI applied the open-source ui-ux-pro-max skill's UX rules and colour advice. The two photos are **AI-generated** (Figma AI image generation), not real FoodGO restaurants. Plus Jakarta Sans is self-hosted (SIL OFL, no new npm dependency) |
+| 22 Dec 2026 | Branch `feat/gps-live-delivery` | "go ahead" (after a research-and-planning session on a genuinely free Google-Maps-like API, offline routing fallback, BR-15 privacy, and a PROPOSED ADR) | ADR-0009, migrations 005–006, `geo.js`, `routingAdapter.js`, `deliveryTracking.js`, `map.js`, self-hosted MapLibre GL JS v6 (BSD-3-Clause) + OpenFreeMap Positron tiles, tracking API/SSE, customer/checkout and courier UI, OpenAPI, backlog US-35–US-37, 9 tests | Direct, then reviewed against tests, lint, coverage and traceability | **GPS remains a PROPOSED team decision in ADR-0009; Hamza has not signed off yet.** Ali chose no paid API key / no external JS (NFR-12), self-hosted MapLibre, offline haversine default with optional OSRM, service-area coordinate bounds, 4-second ping throttle, 2-hour ping pruning, and BR-15 scoping; the AI researched free tile/routing services and wrote the implementation. No push to GitHub |
 
 ## Runtime AI (inside the product)
 
@@ -50,7 +52,7 @@ Every AI-assisted commit carries a `Co-Authored-By: Claude` trailer, and every p
 
 ## What the AI did not decide
 
-- Business rules marked UNRESOLVED in the specification (cancellation, refunds, failed delivery, real payment provider) were **not** invented.
+- Business rules marked UNRESOLVED in the specification (cancellation, refunds, failed delivery, real payment provider, GPS tracking) were **not** invented as accepted decisions. GPS tracking is implemented on `feat/gps-live-delivery` as **PROPOSED** in ADR-0009 for the team to review, with Hamza's sign-off still pending.
 - Withdrawing A-13 and adding FR-31 was a team decision, recorded in the backlog and in PR #7.
 - Limiting FoodGO to Lac 3 / Zone Industrielle Le Kram (FR-32, BR-17) was a team decision. So is the rule that restaurants outside the area cannot join. The open points that remain (delivery windows, how to measure traffic) are listed in ADR-0007, not decided by the AI.
 - The team list, the repository, and the choice to submit were the team's.

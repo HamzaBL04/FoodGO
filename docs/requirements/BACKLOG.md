@@ -59,6 +59,9 @@ Sorted by priority: Must first, then Should, then Could; within a priority, by d
 | 32 | US-29 | As a **customer** I want to cancel an order before preparation. | Own order, still SUBMITTED, before its deadline (server clock); e-payment refunded in the sandbox, cash voided; refund failure rolls back. | ADR-0008, spec §19.7 | Could | 5 | ✅ (rules by ADR-0008, teammates to confirm) |
 | 32b | US-34 | As **restaurant staff** I want to reject an order I cannot fulfil, with a reason the customer sees. | Before assignment only; reason from a fixed list plus optional note; payment refunded or voided. | ADR-0008, spec §19.7 | Could | 3 | ✅ (rules by ADR-0008, teammates to confirm) |
 | 33 | US-30 | As the **platform** we want real SMS and e-mail notifications. | Adapter swap only. | §5.2.2, Q-22 | Could | 5 | 🔜 |
+| 34 | US-35 | As a **customer** I want to follow my courier on a live map with an ETA after they pick up my order. | Own order only (BR-15); map self-hosted with no paid API key; destination snapshot at checkout (device location optional); ETA from offline routing by default; graceful fallback when WebGL/tiles are unavailable. | ADR-0009 (PROPOSED), FR-24, BR-15 | Should | 5 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
+| 35 | US-36 | As a **delivery person** I want to opt in to share my live location while I am on the way. | Only for my own started assignment; throttled to 1 ping / 4 s; coordinates must be inside the Lac 3 / ZI Le Kram bounding box; stops automatically on delivery or failure. | ADR-0009 (PROPOSED), BR-06, BR-15 | Should | 3 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
+| 36 | US-37 | As **restaurant staff** I want to see the live delivery map for an order in my restaurant. | Only orders in my own restaurant (BR-15); same map and ETA as the customer; no ping history exposed. | ADR-0009 (PROPOSED), BR-15 | Could | 2 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
 
 **Sprint 1 velocity (midterm MVP):** 89 story points done out of 108 in the backlog (including US-32, added on 1 Nov 2026 when the team narrowed the service area, ADR-0007).
 
@@ -70,7 +73,7 @@ The specification states quality attributes without numbers (§7). The targets b
 |---|---|---|---|---|
 | NFR-01 | Performance | 95 % of API requests < 500 ms, 99 % < 1.5 s; order submission < 2 s | `scripts/benchmark.js` (see refactor report) | ✅ measured |
 | NFR-02 | Security | Authenticated roles, restaurant-scoped authorisation, hashed credentials, rate-limited sign-in, safe errors, security headers | Integration tests (AUTH-001/002 cases), helmet, express-rate-limit | ✅ |
-| NFR-03 | Privacy | Customer data visible only to authorised parties (BR-15); no personal data sent to the LLM | Scope tests, prompt privacy test | ✅ |
+| NFR-03 | Privacy | Customer data visible only to authorised parties (BR-15); no cross-customer location leakage; no personal data sent to the LLM | Scope tests, tracking privacy tests (ADR-0009), prompt privacy test | ✅ |
 | NFR-04 | Reliability | No lost, duplicate or half-written orders | Transactions T1–T3, Idempotency-Key, rollback tests | ✅ |
 | NFR-05 | Maintainability | Business rules separated from UI and persistence; lint clean; complexity ≤ 10 per function | Layered architecture, ESLint `complexity` rule, CI | ✅ |
 | NFR-06 | Testability | Each feature has unit + integration tests; ≥ 60 % line coverage | `npm run coverage` in CI: 97.3 % of all server code (`src/`, browser files excluded); 36 unit + 83 integration tests | ✅ |

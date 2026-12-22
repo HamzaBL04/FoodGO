@@ -94,7 +94,8 @@ export function mountTopbar(session, subtitle) {
 /** Live updates (SSE). The server already filters events to this viewer. */
 export function onLiveEvents(handler) {
   const source = new EventSource(`${API}/events`);
-  const types = ['OrderSubmitted', 'OrderConfirmed', 'OrderStatusChanged', 'DeliveryAssigned', 'DeliveryStatusChanged', 'PaymentStatusChanged'];
+  const types = ['OrderSubmitted', 'OrderConfirmed', 'OrderStatusChanged', 'DeliveryAssigned', 'DeliveryStatusChanged',
+    'PaymentStatusChanged', 'DeliveryLocationUpdated'];
   for (const type of types) source.addEventListener(type, (e) => handler(type, JSON.parse(e.data)));
   return () => source.close();
 }
