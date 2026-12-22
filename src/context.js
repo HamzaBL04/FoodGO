@@ -42,7 +42,7 @@ function createContext({ db, clock = systemClock(), adapters = {}, config = defa
   const orders = createOrderManagement({ repos, clock, customer, payments, notifications });
   const delivery = createDeliveryManagement({ repos, clock, orders, payments, notifications });
   const forecast = createForecastComponent({ repos, clock, llm, logger });
-  const kitchen = createKitchenComponent({ repos, clock, forecast, logger });
+  const kitchen = createKitchenComponent({ repos, clock, forecast, orders, logger });
   const tracking = createDeliveryTracking({ repos, clock, notifications, routing });
 
   return {
