@@ -52,6 +52,9 @@ function staffRoutes({ components }) {
   // US-35: today's totals per dish for the kitchen, read only.
   router.get('/kitchen', (req, res) => res.json({ kitchen: components.kitchen.getKitchenDay(rid(req)) }));
 
+  // US-40 / ADR-0010: bags to pack, by workplace, with what their labels show.
+  router.get('/kitchen/bags', (req, res) => res.json({ packing: components.kitchen.getBags(rid(req)) }));
+
   router.get('/delivery-personnel', (req, res) => res.json({ deliveryPersonnel: rm.listDeliveryPersonnel(rid(req)) }));
   router.post('/delivery-personnel', validate(schemas.deliveryPerson), (req, res) => {
     res.status(201).json({ deliveryPerson: rm.provisionDeliveryPerson(req.principal, rid(req), req.valid) });

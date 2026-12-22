@@ -37,6 +37,9 @@ export function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+/** "Bag 07" (ADR-0010): two digits, so numbers line up on labels and tickets. */
+export const bagLabel = (n) => `Bag ${String(n).padStart(2, '0')}`;
+
 export const tnd = (n) => `${Number(n).toFixed(3)} TND`;
 
 export function time(iso) {

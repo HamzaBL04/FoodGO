@@ -8,6 +8,7 @@ const { zoneLabel } = require('../domain/serviceArea');
 const { EVENTS } = require('./notificationComponent');
 const { FAILED_DELIVERY_REASONS, assertReason } = require('../domain/closeReasons');
 const { createAuditor } = require('./audit');
+const { amountToCollect } = require('./presenters');
 
 // FAILED added by ADR-0008: the assignee could not deliver.
 const ASSIGNMENT_STATUS = Object.freeze({ ASSIGNED: 'ASSIGNED', STARTED: 'STARTED', COMPLETED: 'COMPLETED', FAILED: 'FAILED' });
@@ -68,6 +69,7 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     return repos.orders.listAssignmentsForPerson(principal.restaurantId, principal.subjectId).map((a) => ({
       assignmentId: a.assignmentId,
       orderId: a.orderId,
+      bagNumber: a.bagNumber,
       status: a.status,
       orderStatus: a.orderStatus,
       orderStatusLabel: labelOf(a.orderStatus),
@@ -109,13 +111,13 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
       assignedAt: a.assignedAt,
       startedAt: a.startedAt,
       completedAt: a.completedAt,
-      order: { orderId: view.orderId, status: view.status, statusLabel: view.statusLabel, items: view.items, total: view.total, closure: view.closure },
+      order: { orderId: view.orderId, bagNumber: order.bagNumber, status: view.status, statusLabel: view.statusLabel, items: view.items, total: view.total, closure: view.closure },
       pickup: { restaurantName: restaurant.name, address: restaurant.address, zone: zoneLabel(restaurant.serviceZone) },
       customer: { fullName: c.fullName, phoneNumber: c.phoneNumber, destination: c.organizationName, destinationZone: zoneLabel(c.organizationZone) },
       payment: {
         method: order.paymentMethod,
         status: order.paymentStatus,
-        amountToCollect: order.paymentMethod === 'CASH_ON_DELIVERY' && order.paymentStatus !== 'PAID' ? view.total : 0,
+        amountToCollect: amountToCollect(order),
       },
     };
   }
