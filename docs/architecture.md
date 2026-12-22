@@ -62,6 +62,7 @@ Full UML set (use-case, class, four sequence diagrams, component/deployment) wit
 | Delivery Management | Assignment T2, scoped assignment list, start, confirmation T3 (FR-19–FR-23, BR-08, BR-10, BR-11) | `src/components/deliveryManagement.js` |
 | Payment | Strategy per method; Payment owns the status, the order holds a projection (FR-25–FR-28, D-03) | `src/components/paymentComponent.js` |
 | Notifications | Event bus, events after commit (D-08), BR-15 visibility for the live stream | `src/components/notificationComponent.js` |
+| Kitchen | Today's portions per dish beside today's forecast, read only (US-35) | `src/components/kitchenComponent.js` |
 | Forecast | Demand forecast, backtest, optional LLM note (FR-31) | `src/components/forecastComponent.js`, `src/domain/forecast.js` |
 | Platform Administration | Restaurants, staff accounts, read-only monitoring and audit trail (FR-29, BG-09) | `src/components/admin.js` |
 | Data access | SQL, scope enforcement, transactions | `src/repositories/`, `src/db/` |
@@ -105,7 +106,8 @@ The restaurant **Prep forecast** (FR-31, added when the team withdrew assumption
 - **Model:** same-weekday weighted average over 4 weeks (40/30/20/10 %), blended 60/40 with the last 7 service days; range = ± spread; confidence from sample count; weekdays with no recent service skipped. A 7-day backtest reports its own mean absolute error.
 - **LLM (optional):** if `ANTHROPIC_API_KEY` is set, the LLM adapter asks Claude (`claude-haiku-5-5` by default) for ≤ 3 sentences of prep advice using only those numbers.
 - **Out:** expected quantity, range and confidence per dish, a summary, and the accuracy figure, labelled as advice.
-- **If it fails or is unavailable:** a template summary is used (timeouts and errors are logged); the forecast never blocks ordering, and nothing else depends on it. Every view is audited with its summary source.
+- **If it fails or is unavailable:** a template summary is used (timeouts and errors are logged); the forecast never blocks ordering. Every view of the Prep forecast tab is audited with its summary source.
+- **Also read by:** the Kitchen Day tab (US-35), which shows today's expected numbers beside today's orders. It uses the statistical model only (no LLM), reloads on every order so it is not audited, and still shows the cooking totals if the forecast fails.
 
 ## 7. Known trade-offs / open questions
 

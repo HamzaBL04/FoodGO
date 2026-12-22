@@ -13,7 +13,7 @@ test('every role page and its script are served', async () => {
     assert.match(res.headers['content-type'], /text\/html/);
     assert.match(res.text, /<script type="module" src="\/js\/\w+\.js"><\/script>/);
   }
-  for (const asset of ['/js/api.js', '/js/customer.js', '/js/signin.js', '/js/staff.js', '/css/app.css', '/css/signin.css',
+  for (const asset of ['/js/api.js', '/js/customer.js', '/js/kitchen.js', '/js/signin.js', '/js/staff.js', '/css/app.css', '/css/signin.css',
     '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
     '/img/signin-lunch.webp', '/img/signin-kitchen.webp']) {
     assert.equal((await request(app).get(asset)).status, 200, asset);

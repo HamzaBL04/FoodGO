@@ -12,7 +12,7 @@ Requirements artifact for the CS 488 midterm. Source of truth: the Lab 3 specifi
 | E0 Service area | US-32 | FR-32, BR-17 (team decision, ADR-0007) |
 | E1 Accounts & access | US-01 – US-05 | FR-01–FR-04, FR-29, FR-30, BR-05, BR-16 |
 | E2 Restaurant & menu | US-06 – US-09 | FR-05–FR-08, FR-12–FR-13 settings, BR-03 |
-| E3 Ordering | US-10 – US-13 | FR-09–FR-15, BR-01, BR-02, BR-12 |
+| E3 Ordering | US-10 – US-13, US-35 | FR-09–FR-15, BR-01, BR-02, BR-12 |
 | E4 Verification | US-14 – US-15 | FR-16, FR-17, BR-04, BR-15 |
 | E5 Delivery | US-16 – US-20 | FR-18–FR-24, BR-06–BR-11 |
 | E6 Payment | US-21 – US-23 | FR-25–FR-28, BR-12, BR-13 |
@@ -58,8 +58,9 @@ Sorted by priority: Must first, then Should, then Could; within a priority, by d
 | 31 | US-20 | As a **delivery person** I want to record failed deliveries. | Only the assignee, only while on the way, with a reason; order ends DELIVERY_FAILED; admin sees it on the monitor. Re-delivery and refunds after a failure stay open. | ADR-0008, spec §19.7 | Could | 3 | ✅ (rules by ADR-0008, teammates to confirm) |
 | 32 | US-29 | As a **customer** I want to cancel an order before preparation. | Own order, still SUBMITTED, before its deadline (server clock); e-payment refunded in the sandbox, cash voided; refund failure rolls back. | ADR-0008, spec §19.7 | Could | 5 | ✅ (rules by ADR-0008, teammates to confirm) |
 | 32b | US-34 | As **restaurant staff** I want to reject an order I cannot fulfil, with a reason the customer sees. | Before assignment only; reason from a fixed list plus optional note; payment refunded or voided. | ADR-0008, spec §19.7 | Could | 3 | ✅ (rules by ADR-0008, teammates to confirm) |
+| 32c | US-35 | As **restaurant staff** I want to see how many of each dish today's orders add up to, so that I cook the right amount without counting tickets. | Totals match the order board; cancelled and rejected orders left out; a renamed dish counts once; before the deadline shown beside today's forecast, after it one large number per dish; read only. | FR-15, FR-31 (PROPOSED), BR-09, BG-03 | Should | 3 | ✅ |
 | 33 | US-30 | As the **platform** we want real SMS and e-mail notifications. | Adapter swap only. | §5.2.2, Q-22 | Could | 5 | 🔜 |
-| 34 | US-35 | As a **customer** I want to follow my courier on a live map with an ETA after they pick up my order. | Own order only (BR-15); map self-hosted with no paid API key; destination snapshot at checkout (device location optional); ETA from offline routing by default; graceful fallback when WebGL/tiles are unavailable. | ADR-0009 (PROPOSED), FR-24, BR-15 | Should | 5 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
+| 34 | US-38 | As a **customer** I want to follow my courier on a live map with an ETA after they pick up my order. | Own order only (BR-15); map self-hosted with no paid API key; destination snapshot at checkout (device location optional); ETA from offline routing by default; graceful fallback when WebGL/tiles are unavailable. | ADR-0009 (PROPOSED), FR-24, BR-15 | Should | 5 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
 | 35 | US-36 | As a **delivery person** I want to opt in to share my live location while I am on the way. | Only for my own started assignment; throttled to 1 ping / 4 s; coordinates must be inside the Lac 3 / ZI Le Kram bounding box; stops automatically on delivery or failure. | ADR-0009 (PROPOSED), BR-06, BR-15 | Should | 3 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
 | 36 | US-37 | As **restaurant staff** I want to see the live delivery map for an order in my restaurant. | Only orders in my own restaurant (BR-15); same map and ETA as the customer; no ping history exposed. | ADR-0009 (PROPOSED), BR-15 | Could | 2 | ✅ (PROPOSED, awaiting Hamza's sign-off) |
 

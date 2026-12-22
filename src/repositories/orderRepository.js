@@ -80,6 +80,14 @@ function createOrderRepository(db) {
       WHERE o.restaurant_id = @restaurantId AND o.service_date >= @fromDate AND o.service_date < @toDate
         AND o.status NOT IN ('CANCELLED', 'REJECTED') -- never cooked (ADR-0008, orderState NOT_COOKED)
       GROUP BY o.service_date, oi.menu_item_id`),
+    // Grouped by dish id, not by the name on the ticket, so a dish renamed
+    // during the day still counts once. Same exclusions as the forecast above.
+    kitchenTotals: db.prepare(`SELECT oi.menu_item_id, mi.name, SUM(oi.quantity) AS quantity
+      FROM orders o JOIN order_item oi ON oi.order_id = o.order_id JOIN menu_item mi ON mi.menu_item_id = oi.menu_item_id
+      WHERE o.restaurant_id = ? AND o.service_date = ? AND o.status NOT IN ('CANCELLED', 'REJECTED')
+      GROUP BY oi.menu_item_id`),
+    countCooked: db.prepare(`SELECT COUNT(*) AS n FROM orders
+      WHERE restaurant_id = ? AND service_date = ? AND status NOT IN ('CANCELLED', 'REJECTED')`),
     updateAssignment: db.prepare(`UPDATE delivery_assignment SET status = @status,
         started_at = COALESCE(@startedAt, started_at), completed_at = COALESCE(@completedAt, completed_at)
       WHERE assignment_id = @assignmentId AND restaurant_id = @restaurantId`),
@@ -172,6 +180,16 @@ function createOrderRepository(db) {
     dailyItemQuantities: (restaurantId, fromDate, toDate) => {
       requireScope(restaurantId);
       return mapRows(st.dailyItemQuantities.all({ restaurantId, fromDate, toDate }));
+    },
+    /** Kitchen Day: portions per dish on one day, removed dishes included (US-35). */
+    kitchenTotals: (restaurantId, serviceDate) => {
+      requireScope(restaurantId);
+      return mapRows(st.kitchenTotals.all(restaurantId, serviceDate));
+    },
+    /** Orders the kitchen cooks on one day (not cancelled, not rejected). */
+    countCooked: (restaurantId, serviceDate) => {
+      requireScope(restaurantId);
+      return st.countCooked.get(restaurantId, serviceDate).n;
     },
     updateAssignment: (a) => {
       requireScope(a.restaurantId);

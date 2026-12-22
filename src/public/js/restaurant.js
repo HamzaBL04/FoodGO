@@ -1,4 +1,5 @@
 import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, STATUS_STEPS, paymentChip, statusChip, isClosed, closureNote, reasonOptions, REJECT_REASONS } from './api.js';
+import { kitchenDay } from './kitchen.js';
 
 const session = await requireSession('STAFF');
 mountTopbar(session);
@@ -6,9 +7,11 @@ const R = `/restaurants/${encodeURIComponent(session.restaurantId)}`;
 const $ = (s) => document.querySelector(s);
 let current = 'orders';
 let team = [];
+const loadKitchen = kitchenDay($('#kitchen'), `${R}/kitchen`);
 
 const loaders = {
   orders: loadBoard,
+  kitchen: loadKitchen,
   menu: loadMenu,
   customers: loadCustomers,
   team: loadTeam,
@@ -318,12 +321,18 @@ const rejectFormOpen = () => Boolean(document.querySelector('[data-reject-box] f
 
 onLiveEvents((type, event) => {
   if (type === 'OrderSubmitted') toast(`New order ${event.orderId}`);
+  if (current === 'kitchen') loadKitchen();
   if (current !== 'orders') return;
   if (rejectFormOpen()) {
     refreshHeld = true;
     return;
   }
   loadBoard(event.orderId);
+});
+
+// A kitchen tablet that slept may have missed live events: count again when it wakes.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && current === 'kitchen') loadKitchen();
 });
 
 select('orders');

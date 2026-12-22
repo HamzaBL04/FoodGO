@@ -1519,6 +1519,51 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /restaurants/{restaurantId}/kitchen:
+    get:
+      tags: [Restaurant]
+      operationId: getKitchenDay
+      summary: Today's portions per dish
+      description: How many portions of each dish today's orders add up to, beside today's forecast (US-35, FR-15, FR-31 PROPOSED). Read only. Cancelled and rejected orders are not counted. Always about today, also after the deadline. STAFF of this restaurant only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantIdPath'
+      responses:
+        '200':
+          description: Today's kitchen totals.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kitchen]
+                properties:
+                  kitchen:
+                    $ref: '#/components/schemas/KitchenDay'
+              example:
+                kitchen:
+                  serviceDate: '2026-11-02'
+                  weekday: Monday
+                  orderingDeadline: '23:30'
+                  orderingOpen: true
+                  minutesLeft: 830
+                  suggestedView: plan
+                  totals: { orders: 2, ordered: 5, expected: 6 }
+                  dishes:
+                    - menuItemId: item_7TPM3KQ2XH9R
+                      name: Couscous au poulet
+                      available: true
+                      ordered: 5
+                      forecast: { expected: 6, low: 4, high: 8, confidence: high }
+                  forecastNote: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRestaurant'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /restaurants/{restaurantId}/delivery-personnel:
     get:
       tags: [Restaurant]
@@ -3703,6 +3748,79 @@ components:
         advisory:
           type: string
           example: AI-assisted advice. The restaurant decides what to prepare.
+
+    KitchenDay:
+      type: object
+      description: Today's cooking totals (US-35). Contains no customer data.
+      required: [serviceDate, weekday, orderingDeadline, orderingOpen, minutesLeft, suggestedView, totals, dishes, forecastNote]
+      properties:
+        serviceDate:
+          $ref: '#/components/schemas/ServiceDate'
+        weekday:
+          type: string
+          enum: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
+        orderingDeadline:
+          type: string
+          example: '10:30'
+        orderingOpen:
+          type: boolean
+        minutesLeft:
+          type: integer
+          minimum: 0
+          description: Whole minutes until the deadline; 0 once ordering is closed.
+        suggestedView:
+          type: string
+          enum: [plan, cook]
+          description: plan while ordering is open, cook after the deadline. Staff can open either.
+        totals:
+          type: object
+          required: [orders, ordered, expected]
+          properties:
+            orders:
+              type: integer
+              minimum: 0
+            ordered:
+              type: integer
+              minimum: 0
+              description: Portions in today's orders.
+            expected:
+              type: integer
+              nullable: true
+              description: Portions the forecast expects today; null when there is no forecast.
+        dishes:
+          type: array
+          description: Every menu dish, plus any dish ordered today and since removed from the menu. Largest order count first.
+          items:
+            type: object
+            required: [menuItemId, name, available, ordered, forecast]
+            properties:
+              menuItemId:
+                type: string
+              name:
+                type: string
+              available:
+                type: boolean
+              ordered:
+                type: integer
+                minimum: 0
+              forecast:
+                type: object
+                nullable: true
+                required: [expected, low, high, confidence]
+                properties:
+                  expected:
+                    type: integer
+                  low:
+                    type: integer
+                  high:
+                    type: integer
+                  confidence:
+                    type: string
+                    enum: [low, medium, high]
+        forecastNote:
+          type: string
+          nullable: true
+          description: Why there is no forecast, when there is none.
 
     # ------------------------------------------------------------ admin
     AuditEvent:

@@ -35,7 +35,7 @@ async function startDelivery(app, seed, orderId) {
   return { staff, courier, assignmentId };
 }
 
-test('ADR-0009 / US-35: checkout snapshot, courier ping, customer map + live ETA', async () => {
+test('ADR-0009 / US-38: checkout snapshot, courier ping, customer map + live ETA', async () => {
   const { app, seed, ctx } = createTestApp();
   const events = [];
   ctx.components.notifications.subscribe((e) => events.push(e));
