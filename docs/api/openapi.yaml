@@ -648,6 +648,53 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /customer/orders/{orderId}/cancel:
+    post:
+      tags: [Orders]
+      operationId: cancelMyOrder
+      summary: Cancel one of my orders
+      description: The customer cancels their own order while it is still SUBMITTED and its deadline snapshot (D-04) has not passed, by the server clock. In one transaction the order goes to CANCELLED and the payment to REFUNDED (e-payment, through the sandbox adapter) or VOID (cash). If the refund fails, nothing changes (ADR-0008, US-29). CUSTOMER only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdPath'
+      responses:
+        '200':
+          description: The cancelled order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: ORDER-001 — the deadline has passed; DEL-001 — the order is no longer SUBMITTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: ORDER-001, message: The ordering deadline has passed, so this order can no longer be cancelled }
+        '503':
+          description: PAY-002 — the payment provider could not refund; the order stays open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: PAY-002, message: Payment provider unavailable }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # ---------------------------------------------------------------- Orders (restaurant queue)
   /restaurants/{restaurantId}/orders:
     get:
@@ -731,6 +778,65 @@ paths:
                 $ref: '#/components/schemas/Error'
               example:
                 error: { code: DEL-001, message: An order cannot go from IN_PREPARATION to IN_PREPARATION }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /restaurants/{restaurantId}/orders/{orderId}/reject:
+    post:
+      tags: [Restaurant, Orders]
+      operationId: rejectOrder
+      summary: Reject an order, with a reason
+      description: Staff reject a SUBMITTED or IN_PREPARATION order before a delivery person is assigned. The reason (and optional note) is shown to the customer. Payment is refunded or voided as for a cancel (ADR-0008). STAFF of this restaurant only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantIdPath'
+        - $ref: '#/components/parameters/OrderIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RejectRequest'
+            example:
+              reasonCode: SOLD_OUT
+              note: No more couscous today
+      responses:
+        '200':
+          description: The rejected order as it appears in the restaurant queue.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [order]
+                properties:
+                  order:
+                    $ref: '#/components/schemas/RestaurantOrder'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRestaurant'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: DEL-001 — the order is already assigned, delivered or closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: DEL-001, message: Only an order that is not yet assigned to a delivery person can be rejected }
+        '503':
+          description: PAY-002 — the payment provider could not refund; the order stays open.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: PAY-002, message: Payment provider unavailable }
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1706,6 +1812,56 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /delivery/assignments/{assignmentId}/fail:
+    post:
+      tags: [Delivery]
+      operationId: failDelivery
+      summary: Record that the delivery failed
+      description: The assignee records that a delivery on its way could not be completed, with a reason. Assignment FAILED, order DELIVERY_FAILED; the payment is left as it is (re-delivery and refunds after a failed delivery are still unresolved). The administrator sees it on the monitor (ADR-0008, US-20). DELIVERY only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssignmentIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FailDeliveryRequest'
+            example:
+              reasonCode: CUSTOMER_UNREACHABLE
+              note: Phone off, reception closed
+      responses:
+        '200':
+          description: The failed assignment detail.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignment]
+                properties:
+                  assignment:
+                    $ref: '#/components/schemas/AssignmentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: DEL-001 — the delivery is not on its way (assignment not STARTED).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: DEL-001, message: Only a delivery that is on its way can be marked as failed }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # ---------------------------------------------------------------- Admin
   /admin/restaurants:
     get:
@@ -1914,7 +2070,7 @@ paths:
       tags: [Admin]
       operationId: adminMonitor
       summary: Operational monitoring
-      description: Platform counts, today's orders per restaurant by status, and the 30 most recent audit events — read-only (BG-09, UN-24, SDD §5.1.5). ADMIN only.
+      description: Platform counts, today's orders per restaurant by status, today's failed deliveries (ADR-0008), and the 30 most recent audit events — read-only (BG-09, UN-24, SDD §5.1.5). ADMIN only.
       security:
         - bearerAuth: []
         - cookieAuth: []
@@ -1927,6 +2083,7 @@ paths:
                 $ref: '#/components/schemas/Monitor'
               example:
                 serviceDate: '2026-11-02'
+                failedDeliveries: []
                 totals:
                   restaurants: 2
                   customers: 15
@@ -2288,24 +2445,26 @@ components:
 
     PaymentStatus:
       type: string
-      enum: [PENDING, PAID]
-      description: Cash on delivery stays PENDING until cash is recorded at delivery; e-payment is PAID at checkout.
+      enum: [PENDING, PAID, REFUNDED, VOID]
+      description: Cash on delivery stays PENDING until cash is recorded at delivery; e-payment is PAID at checkout. A cancelled or rejected order becomes REFUNDED (e-payment) or VOID (cash), ADR-0008.
 
     OrderStatus:
       type: string
-      enum: [SUBMITTED, IN_PREPARATION, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED]
+      enum: [SUBMITTED, IN_PREPARATION, ASSIGNED, OUT_FOR_DELIVERY, DELIVERED, CANCELLED, REJECTED, DELIVERY_FAILED]
       description: |
         Happy-path lifecycle (PROPOSED, D-05):
         SUBMITTED -> IN_PREPARATION -> ASSIGNED -> OUT_FOR_DELIVERY -> DELIVERED,
-        and a restaurant may assign straight from SUBMITTED. Cancelled/failed states are unresolved and absent.
+        and a restaurant may assign straight from SUBMITTED.
+        End states (ADR-0008, docs/uml/state-order.mmd): SUBMITTED -> CANCELLED (customer, before the deadline);
+        SUBMITTED or IN_PREPARATION -> REJECTED (staff, with a reason); OUT_FOR_DELIVERY -> DELIVERY_FAILED (assignee, with a reason).
 
     OrderStatusLabel:
       type: string
-      enum: [Order received, Being prepared, Delivery person assigned, On the way, Delivered]
+      enum: [Order received, Being prepared, Delivery person assigned, On the way, Delivered, Cancelled, Rejected by the restaurant, Delivery failed]
 
     AssignmentStatus:
       type: string
-      enum: [ASSIGNED, STARTED, COMPLETED]
+      enum: [ASSIGNED, STARTED, COMPLETED, FAILED]
 
     OrganizationType:
       type: string
@@ -2940,7 +3099,7 @@ components:
 
     Order:
       type: object
-      required: [orderId, restaurantId, status, statusLabel, total, totalMillimes, paymentMethod, paymentStatus, createdAt, serviceDate, deadlineSnapshot, items, delivery]
+      required: [orderId, restaurantId, status, statusLabel, total, totalMillimes, paymentMethod, paymentStatus, createdAt, serviceDate, deadlineSnapshot, cancellable, closure, items, delivery]
       properties:
         orderId:
           type: string
@@ -2972,6 +3131,14 @@ components:
           allOf:
             - $ref: '#/components/schemas/Timestamp'
           description: The ordering deadline instant in force when the order was placed (D-04).
+        cancellable:
+          type: boolean
+          description: True while the order is SUBMITTED and its deadline has not passed (ADR-0008). The server checks again on cancel.
+        closure:
+          nullable: true
+          description: Why and when the order ended without delivery (ADR-0008); null otherwise.
+          allOf:
+            - $ref: '#/components/schemas/OrderClosure'
         items:
           type: array
           description: Ordered by item name.
@@ -3078,8 +3245,12 @@ components:
           nullable: true
         order:
           type: object
-          required: [orderId, status, statusLabel, items, total]
+          required: [orderId, status, statusLabel, items, total, closure]
           properties:
+            closure:
+              nullable: true
+              allOf:
+                - $ref: '#/components/schemas/OrderClosure'
             orderId:
               type: string
             status:
@@ -3128,6 +3299,45 @@ components:
               allOf:
                 - $ref: '#/components/schemas/MoneyTnd'
               description: Order total for unpaid cash-on-delivery orders, otherwise 0.
+
+    OrderClosure:
+      type: object
+      required: [reasonCode, reason, note, closedAt]
+      properties:
+        reasonCode:
+          type: string
+          example: SOLD_OUT
+        reason:
+          type: string
+          description: Readable label of the reason code.
+          example: Sold out
+        note:
+          type: string
+          nullable: true
+        closedAt:
+          $ref: '#/components/schemas/Timestamp'
+
+    RejectRequest:
+      type: object
+      required: [reasonCode]
+      properties:
+        reasonCode:
+          type: string
+          enum: [SOLD_OUT, KITCHEN_CLOSED, OUT_OF_AREA, OTHER]
+        note:
+          type: string
+          maxLength: 200
+
+    FailDeliveryRequest:
+      type: object
+      required: [reasonCode]
+      properties:
+        reasonCode:
+          type: string
+          enum: [CUSTOMER_UNREACHABLE, NOT_AT_WORKPLACE, ACCESS_REFUSED, OTHER]
+        note:
+          type: string
+          maxLength: 200
 
     ConfirmDeliveryRequest:
       type: object
@@ -3293,10 +3503,27 @@ components:
 
     Monitor:
       type: object
-      required: [serviceDate, totals, restaurants, recentEvents]
+      required: [serviceDate, failedDeliveries, totals, restaurants, recentEvents]
       properties:
         serviceDate:
           $ref: '#/components/schemas/ServiceDate'
+        failedDeliveries:
+          type: array
+          description: Today's failed deliveries, newest first (ADR-0008, US-20). No customer details.
+          items:
+            type: object
+            required: [orderId, restaurantName, deliveryPersonName, reasonCode, reason, note, at, paymentMethod, paymentStatus, total]
+            properties:
+              orderId: { type: string }
+              restaurantName: { type: string }
+              deliveryPersonName: { type: string, nullable: true }
+              reasonCode: { type: string }
+              reason: { type: string }
+              note: { type: string, nullable: true }
+              at: { $ref: '#/components/schemas/Timestamp' }
+              paymentMethod: { $ref: '#/components/schemas/PaymentMethod' }
+              paymentStatus: { $ref: '#/components/schemas/PaymentStatus' }
+              total: { $ref: '#/components/schemas/MoneyTnd' }
         totals:
           type: object
           required: [restaurants, customers, staff, deliveryPersonnel, ordersTotal]
@@ -3369,6 +3596,8 @@ components:
           createdAt: '2026-11-02T08:14:03.512Z'
           serviceDate: '2026-11-02'
           deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+          cancellable: true
+          closure: null
           items:
             - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
             - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3392,6 +3621,8 @@ components:
             createdAt: '2026-11-02T08:14:03.512Z'
             serviceDate: '2026-11-02'
             deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+            cancellable: true
+            closure: null
             items:
               - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
               - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3409,6 +3640,8 @@ components:
             createdAt: '2026-10-31T07:42:00.000Z'
             serviceDate: '2026-10-31'
             deadlineSnapshot: '2026-10-31T09:30:00.000Z'
+            cancellable: false
+            closure: null
             items:
               - { menuItemId: item_K3XQ7MT9RP2H, name: Ojja merguez, quantity: 1, unitPrice: 11, lineTotal: 11 }
               - { menuItemId: item_P7MK2QX4TR9H, name: Lablabi, quantity: 1, unitPrice: 6.5, lineTotal: 6.5 }
@@ -3436,6 +3669,8 @@ components:
           createdAt: '2026-11-02T08:14:03.512Z'
           serviceDate: '2026-11-02'
           deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+          cancellable: true
+          closure: null
           items:
             - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
             - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3458,6 +3693,8 @@ components:
           createdAt: '2026-11-02T08:14:03.512Z'
           serviceDate: '2026-11-02'
           deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+          cancellable: false
+          closure: null
           items:
             - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
             - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3485,6 +3722,8 @@ components:
             createdAt: '2026-11-02T08:14:03.512Z'
             serviceDate: '2026-11-02'
             deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+            cancellable: true
+            closure: null
             items:
               - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
               - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3514,6 +3753,8 @@ components:
           createdAt: '2026-11-02T08:14:03.512Z'
           serviceDate: '2026-11-02'
           deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+          cancellable: false
+          closure: null
           items:
             - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
             - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }
@@ -3543,6 +3784,8 @@ components:
           createdAt: '2026-11-02T08:14:03.512Z'
           serviceDate: '2026-11-02'
           deadlineSnapshot: '2026-11-02T22:30:00.000Z'
+          cancellable: false
+          closure: null
           items:
             - { menuItemId: item_B2K9QX7MRT4H, name: "Brik à l'oeuf", quantity: 2, unitPrice: 3.5, lineTotal: 7 }
             - { menuItemId: item_C9RM4TK7QX2P, name: Citronnade, quantity: 1, unitPrice: 3, lineTotal: 3 }

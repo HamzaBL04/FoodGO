@@ -109,10 +109,10 @@ The restaurant **Prep forecast** (FR-31, added when the team withdrew assumption
 
 ## 7. Known trade-offs / open questions
 
-- **Failure lifecycle is UNRESOLVED** (cancellation, restaurant rejection, failed delivery, refunds): not built; `OrderState` is the single extension point.
+- **End states (ADR-0008):** a customer can cancel before the deadline, a restaurant can reject before assignment (with a reason), and the assignee can record a failed delivery; all three are guards in `OrderState` ([state diagram](uml/state-order.mmd)). Still open: re-delivery and refunds after a failed delivery, and real refunds with a real provider. The rules are the team's, not validated with restaurants.
 - **Sandbox providers:** no real Tunisian payment or SMS provider yet (Q-22); demo mode shows the SMS code and is off by default in production.
 - **Delivery location** is the customer's registered organization and its zone (PROPOSED; Q-02).
 - **Service area** (ADR-0007): restaurants outside the area cannot join (team decision). Still open: staggered delivery windows and a traffic measure.
 - **Single process + SQLite** is deliberate for this scale (ADR-0002); revisit conditions are in SDD §2.1.4.
 - **Cash not collected** at confirmation leaves the payment PENDING; what happens next is a stakeholder decision.
-- **No deployment yet;** availability targets cannot be measured until there is one.
+- **Deployment:** a demo on Render's free plan (`docs/deployment.md`): it sleeps when idle and reseeds demo data on restart, so availability targets still cannot be measured.

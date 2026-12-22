@@ -1,0 +1,16 @@
+%% Order lifecycle (orderState.js). End states from ADR-0008.
+stateDiagram-v2
+  [*] --> SUBMITTED : customer orders before the deadline (BR-01)
+  SUBMITTED --> IN_PREPARATION : staff start preparing
+  SUBMITTED --> ASSIGNED : staff assign a courier (BR-10)
+  IN_PREPARATION --> ASSIGNED : staff assign a courier (BR-10)
+  ASSIGNED --> OUT_FOR_DELIVERY : courier starts (BR-10)
+  OUT_FOR_DELIVERY --> DELIVERED : assignee confirms (BR-11)
+  SUBMITTED --> CANCELLED : customer, before the deadline (ADR-0008)
+  SUBMITTED --> REJECTED : staff, with a reason (ADR-0008)
+  IN_PREPARATION --> REJECTED : staff, with a reason (ADR-0008)
+  OUT_FOR_DELIVERY --> DELIVERY_FAILED : assignee, with a reason (ADR-0008)
+  DELIVERED --> [*]
+  CANCELLED --> [*]
+  REJECTED --> [*]
+  DELIVERY_FAILED --> [*]

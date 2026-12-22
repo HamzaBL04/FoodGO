@@ -12,10 +12,10 @@
 
 | Role | Can do |
 |---|---|
-| **Customer** | Sign in with an SMS code, see only the restaurants that registered them, order before the deadline (cash or e-payment), follow the order live |
-| **Restaurant staff** | Live order board, start preparing, assign to their own delivery people, AI-assisted prep forecast, menu and availability, in-person customer registration and eligibility, delivery team accounts, deadline and payment settings |
-| **Delivery person** | See only their assigned orders, pickup and destination details, start and confirm delivery, record cash collected |
-| **Administrator** | Create restaurants, provision staff accounts, monitor orders and the audit trail |
+| **Customer** | Sign in with an SMS code, see only the restaurants that registered them, order before the deadline (cash or e-payment), cancel before the deadline, follow the order live |
+| **Restaurant staff** | Live order board, start preparing, reject with a reason, assign to their own delivery people, AI-assisted prep forecast, menu and availability, in-person customer registration and eligibility, delivery team accounts, deadline and payment settings |
+| **Delivery person** | See only their assigned orders, pickup and destination details, start and confirm delivery, record cash collected, or record a failed delivery with a reason |
+| **Administrator** | Create restaurants, provision staff accounts, monitor orders, failed deliveries and the audit trail |
 
 ## Getting started
 

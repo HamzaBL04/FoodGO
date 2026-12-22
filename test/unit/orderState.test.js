@@ -3,7 +3,8 @@
 require('../helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { transition, canTransition, allowedNext, labelOf, ORDER_STATUS: S } = require('../../src/domain/orderState');
+const { transition, canTransition, allowedNext, labelOf, isClosed, NOT_COOKED, ORDER_STATUS: S } = require('../../src/domain/orderState');
+const { reasonLabel, assertReason, REJECT_REASONS } = require('../../src/domain/closeReasons');
 const { CashOnDeliveryStrategy, EPaymentStrategy } = require('../../src/components/paymentComponent');
 const { createSandboxPaymentAdapter } = require('../../src/adapters/paymentAdapter');
 const { visibleTo, createNotificationComponent } = require('../../src/components/notificationComponent');
@@ -22,7 +23,8 @@ test('happy path transitions are allowed', () => {
 test('illegal transitions are inexpressible (BR-14)', () => {
   assert.throws(() => transition(S.SUBMITTED, S.DELIVERED), AppError);
   assert.throws(() => transition(S.DELIVERED, S.SUBMITTED), AppError);
-  assert.throws(() => transition('CANCELLED', S.SUBMITTED), AppError, 'unresolved states do not exist');
+  assert.throws(() => transition(S.CANCELLED, S.SUBMITTED), AppError, 'end states cannot be left (ADR-0008)');
+  assert.throws(() => transition(S.DELIVERY_FAILED, S.DELIVERED), AppError);
   assert.equal(canTransition(S.DELIVERED, S.OUT_FOR_DELIVERY), false);
 });
 
@@ -38,10 +40,58 @@ test('BR-11: only the assigned delivery person can confirm delivery', () => {
 });
 
 test('labels and allowed next states', () => {
-  assert.deepEqual(allowedNext(S.SUBMITTED), ['IN_PREPARATION', 'ASSIGNED']);
+  assert.deepEqual(allowedNext(S.SUBMITTED), ['IN_PREPARATION', 'ASSIGNED', 'CANCELLED', 'REJECTED']);
+  assert.deepEqual(allowedNext(S.REJECTED), []);
   assert.deepEqual(allowedNext(S.DELIVERED), []);
   assert.equal(labelOf(S.OUT_FOR_DELIVERY), 'On the way');
   assert.equal(labelOf('UNKNOWN'), 'UNKNOWN');
+});
+
+test('ADR-0008: cancel needs the customer and an open deadline', () => {
+  const customer = { role: 'CUSTOMER', subjectId: 'c1' };
+  assert.equal(transition(S.SUBMITTED, S.CANCELLED, { actor: customer, deadlineOpen: true }), S.CANCELLED);
+  assert.throws(() => transition(S.SUBMITTED, S.CANCELLED, { actor: customer, deadlineOpen: false }), /ADR-0008/);
+  assert.throws(() => transition(S.SUBMITTED, S.CANCELLED, { actor: { role: 'STAFF' }, deadlineOpen: true }), /ADR-0008/);
+  assert.throws(() => transition(S.IN_PREPARATION, S.CANCELLED, { actor: customer, deadlineOpen: true }), AppError);
+});
+
+test('ADR-0008: reject needs staff and a reason, and only before assignment', () => {
+  const staff = { role: 'STAFF', subjectId: 's1' };
+  assert.equal(transition(S.SUBMITTED, S.REJECTED, { actor: staff, reasonCode: 'SOLD_OUT' }), S.REJECTED);
+  assert.equal(transition(S.IN_PREPARATION, S.REJECTED, { actor: staff, reasonCode: 'OTHER' }), S.REJECTED);
+  assert.throws(() => transition(S.SUBMITTED, S.REJECTED, { actor: staff }), /ADR-0008/);
+  assert.throws(() => transition(S.ASSIGNED, S.REJECTED, { actor: staff, reasonCode: 'SOLD_OUT' }), AppError);
+});
+
+test('ADR-0008: only the assignee marks a delivery failed, with a reason', () => {
+  const ctx = { assignment: assignment('STARTED'), actor: courier, reasonCode: 'CUSTOMER_UNREACHABLE' };
+  assert.equal(transition(S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED, ctx), S.DELIVERY_FAILED);
+  assert.throws(() => transition(S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED, { ...ctx, reasonCode: undefined }), /ADR-0008/);
+  assert.throws(() => transition(S.OUT_FOR_DELIVERY, S.DELIVERY_FAILED, { ...ctx, actor: { role: 'DELIVERY', subjectId: 'dlv_2' } }), /ADR-0008/);
+  assert.throws(() => transition(S.ASSIGNED, S.DELIVERY_FAILED, ctx), AppError);
+});
+
+test('ADR-0008: end states, labels and reasons', () => {
+  assert.equal(isClosed(S.CANCELLED), true);
+  assert.equal(isClosed(S.DELIVERED), false);
+  assert.deepEqual([...NOT_COOKED], ['CANCELLED', 'REJECTED']);
+  assert.equal(labelOf(S.REJECTED), 'Rejected by the restaurant');
+  assert.equal(reasonLabel('SOLD_OUT'), 'Sold out');
+  assert.equal(reasonLabel(null), null);
+  assert.equal(reasonLabel('LEGACY'), 'LEGACY');
+  assert.throws(() => assertReason(REJECT_REASONS, 'CUSTOMER_UNREACHABLE'), (e) => e.code === 'VAL-001');
+});
+
+test('ADR-0008 Strategy: cancelling voids cash and refunds e-payment through the adapter', () => {
+  assert.deepEqual(new CashOnDeliveryStrategy().atCancellation(), { status: 'VOID', providerReference: null });
+  const adapter = createSandboxPaymentAdapter();
+  const s = new EPaymentStrategy(adapter);
+  const r = s.atCancellation({ order: { orderId: 'FG-9' }, payment: { providerReference: 'DEMOPAY-FG-9-X', amountMillimes: 9000 } });
+  assert.equal(r.status, 'REFUNDED');
+  assert.match(r.providerReference, /^DEMOPAY-REFUND-FG-9-/);
+  assert.throws(() => s.atCancellation({ order: { orderId: 'FG-9' }, payment: { amountMillimes: 0 } }), (e) => e.code === 'PAY-001');
+  adapter.setAvailable(false);
+  assert.throws(() => s.atCancellation({ order: { orderId: 'FG-9' }, payment: { amountMillimes: 9000 } }), (e) => e.code === 'PAY-002');
 });
 
 test('Strategy: cash is pending at checkout and paid only when collected', () => {
@@ -89,4 +139,18 @@ test('Observer: a failing listener never breaks publishing', () => {
   notes.publish('OrderSubmitted', { orderId: 'FG-1' });
   assert.deepEqual(seen, ['OrderSubmitted']);
   assert.equal(errors.length, 1);
+});
+
+test('ADR-0008: the browser reason lists mirror src/domain/closeReasons.js', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const browser = fs.readFileSync(path.join(__dirname, '../../src/public/js/api.js'), 'utf8');
+  const { FAILED_DELIVERY_REASONS } = require('../../src/domain/closeReasons');
+  for (const [name, list] of [['REJECT_REASONS', REJECT_REASONS], ['FAILED_DELIVERY_REASONS', FAILED_DELIVERY_REASONS]]) {
+    const block = browser.slice(browser.indexOf(`export const ${name} = {`), browser.indexOf('};', browser.indexOf(`export const ${name} = {`)));
+    for (const [code, label] of Object.entries(list)) {
+      assert.ok(block.includes(`${code}: '${label}'`), `${name}.${code} differs between server and browser`);
+    }
+    assert.equal((block.match(/^\s+[A-Z_]+:/gm) || []).length, Object.keys(list).length, `${name} has extra browser entries`);
+  }
 });

@@ -140,7 +140,36 @@ export const STATUS_STEPS = [
   ['DELIVERED', 'Delivered'],
 ];
 
+// ADR-0008 end states: shown with their own labels, never as a step of the progress bar.
+export const CLOSED_LABELS = {
+  CANCELLED: 'Cancelled',
+  REJECTED: 'Rejected by the restaurant',
+  DELIVERY_FAILED: 'Delivery failed',
+};
+
+// Mirror of src/domain/closeReasons.js (a unit test keeps the two in step).
+export const REJECT_REASONS = {
+  SOLD_OUT: 'Sold out',
+  KITCHEN_CLOSED: 'Kitchen closed',
+  OUT_OF_AREA: 'Outside the delivery area',
+  OTHER: 'Other reason',
+};
+export const FAILED_DELIVERY_REASONS = {
+  CUSTOMER_UNREACHABLE: 'Customer could not be reached',
+  NOT_AT_WORKPLACE: 'Customer not at the workplace',
+  ACCESS_REFUSED: 'Could not get into the building',
+  OTHER: 'Other reason',
+};
+
+export const isClosed = (status) => Object.prototype.hasOwnProperty.call(CLOSED_LABELS, status);
+
+/** Options for a reason <select>. */
+export function reasonOptions(reasons) {
+  return Object.entries(reasons).map(([code, label]) => `<option value="${esc(code)}">${esc(label)}</option>`).join('');
+}
+
 export function statusChip(status) {
+  if (isClosed(status)) return `<span class="chip bad">${esc(CLOSED_LABELS[status])}</span>`;
   const kind = { DELIVERED: 'ok', OUT_FOR_DELIVERY: 'warn', ASSIGNED: 'info', IN_PREPARATION: 'info', SUBMITTED: '' }[status] ?? '';
   const label = (STATUS_STEPS.find(([s]) => s === status) || [status, status])[1];
   return `<span class="chip ${kind}">${esc(label)}</span>`;
@@ -148,5 +177,12 @@ export function statusChip(status) {
 
 export function paymentChip(method, status) {
   const m = method === 'E_PAYMENT' ? 'E-payment' : 'Cash on delivery';
-  return `<span class="chip ${status === 'PAID' ? 'ok' : 'warn'}">${esc(m)}: ${status === 'PAID' ? 'paid' : 'to collect'}</span>`;
+  const state = { PAID: ['ok', 'paid'], REFUNDED: ['info', 'refunded'], VOID: ['', 'not charged'] }[status] || ['warn', 'to collect'];
+  return `<span class="chip ${state[0]}">${esc(m)}: ${state[1]}</span>`;
+}
+
+/** The reason an order ended without delivery (ADR-0008), for any role's view. */
+export function closureNote(closure) {
+  if (!closure) return '';
+  return `<p class="closure"><strong>${esc(closure.reason)}</strong>${closure.note ? `: ${esc(closure.note)}` : ''}</p>`;
 }

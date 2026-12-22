@@ -1,4 +1,4 @@
-import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, STATUS_STEPS, paymentChip } from './api.js';
+import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, STATUS_STEPS, paymentChip, statusChip, isClosed, closureNote, reasonOptions, REJECT_REASONS } from './api.js';
 
 const session = await requireSession('STAFF');
 mountTopbar(session);
@@ -27,37 +27,71 @@ async function loadBoard(flashId) {
   try {
     const [{ orders }, people] = await Promise.all([api(`${R}/orders`), api(`${R}/delivery-personnel`)]);
     team = people.deliveryPersonnel.filter((p) => p.status === 'ACTIVE');
-    const total = orders.reduce((s, o) => s + o.total, 0);
-    $('#board-summary').textContent = `${orders.length} order${orders.length === 1 ? '' : 's'} for today, ${tnd(total)}`;
-    $('#board').innerHTML = STATUS_STEPS.map(([status, label]) => {
-      const list = orders.filter((o) => o.status === status);
-      return `<div class="column"><h3>${esc(label)} <span class="chip">${list.length}</span></h3>${list.map((o) => ticket(o, flashId)).join('') || '<p class="muted" style="padding:0 .35rem">Nothing here</p>'}</div>`;
-    }).join('');
+    // Cancelled and rejected orders are not cooked, so they are left out of the count and total.
+    const live = orders.filter((o) => o.status !== 'CANCELLED' && o.status !== 'REJECTED');
+    const total = live.reduce((s, o) => s + o.total, 0);
+    $('#board-summary').textContent = `${live.length} order${live.length === 1 ? '' : 's'} for today, ${tnd(total)}`;
+    const column = (label, list) => `<div class="column"><h3>${esc(label)} <span class="chip">${list.length}</span></h3>${list.map((o) => ticket(o, flashId)).join('') || '<p class="muted" style="padding:0 .35rem">Nothing here</p>'}</div>`;
+    // ADR-0008: one extra column holds every order that ended without delivery.
+    $('#board').innerHTML = STATUS_STEPS.map(([status, label]) => column(label, orders.filter((o) => o.status === status))).join('')
+      + column('Closed', orders.filter((o) => isClosed(o.status)));
     wireTickets();
   } catch (err) {
     showError(err);
   }
 }
 
-function ticket(o, flashId) {
+function ticketActions(o) {
   const actions = [];
   if (o.allowedNext.includes('IN_PREPARATION')) actions.push(`<button class="small" data-prepare="${esc(o.orderId)}">Start preparing</button>`);
   if (o.allowedNext.includes('ASSIGNED')) {
     actions.push(`<select data-courier-for="${esc(o.orderId)}" aria-label="Delivery person for ${esc(o.orderId)}">${team.map((p) => `<option value="${esc(p.deliveryPersonId)}">${esc(p.fullName)}</option>`).join('')}</select>`);
     actions.push(`<button class="small" data-assign="${esc(o.orderId)}" ${team.length ? '' : 'disabled'}>Assign</button>`);
   }
-  return `<article class="ticket ${o.orderId === flashId ? 'flash' : ''}">
+  // ADR-0008: reject before a delivery person is assigned; the reason opens on demand.
+  if (o.allowedNext.includes('REJECTED')) actions.push(`<button class="danger small" data-reject="${esc(o.orderId)}">Reject</button>`);
+  return actions;
+}
+
+function ticket(o, flashId) {
+  const actions = ticketActions(o);
+  return `<article class="ticket ${o.orderId === flashId ? 'flash' : ''} ${isClosed(o.status) ? 'closed' : ''}">
     <div class="order-id">${esc(o.orderId)}</div>
     <div><strong>${esc(o.customer.fullName)}</strong>, ${esc(o.customer.organizationName)}${o.customer.organizationZone ? ` · ${esc(o.customer.organizationZone)}` : ''}</div>
     <div class="muted">${esc(o.customer.phoneNumber)}, ordered ${time(o.createdAt)}</div>
     <ul>${o.items.map((i) => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
     <div><strong>${tnd(o.total)}</strong> ${paymentChip(o.paymentMethod, o.paymentStatus)}</div>
     ${o.delivery ? `<div class="muted">With ${esc(o.delivery.deliveryPersonName)}</div>` : ''}
+    ${isClosed(o.status) ? `<div style="margin-top:.4rem">${statusChip(o.status)}</div>${closureNote(o.closure)}` : ''}
     ${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}
+    <div data-reject-box="${esc(o.orderId)}"></div>
   </article>`;
 }
 
+function openRejectForm(orderId) {
+  const box = document.querySelector(`[data-reject-box="${CSS.escape(orderId)}"]`);
+  box.innerHTML = `<form class="reason-form">
+      <label>Why reject it? The customer sees this.
+        <select name="reasonCode" required>${reasonOptions(REJECT_REASONS)}</select></label>
+      <input name="note" maxlength="200" placeholder="Optional note for the customer" aria-label="Optional note for the customer">
+      <div class="actions"><button class="danger small" type="submit">Reject order</button><button class="secondary small" type="button" data-reject-cancel>Keep it</button></div>
+    </form>`;
+  box.querySelector('[data-reject-cancel]').addEventListener('click', () => {
+    box.innerHTML = '';
+    if (refreshHeld) {
+      refreshHeld = false;
+      loadBoard();
+    }
+  });
+  box.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const { reasonCode, note } = formData(e.target);
+    act(`${R}/orders/${orderId}/reject`, note ? { reasonCode, note } : { reasonCode }, `Order ${orderId} rejected. The customer has been told why.`);
+  });
+}
+
 function wireTickets() {
+  for (const b of document.querySelectorAll('[data-reject]')) b.addEventListener('click', () => openRejectForm(b.dataset.reject));
   for (const b of document.querySelectorAll('[data-prepare]')) {
     b.addEventListener('click', () => act(`${R}/orders/${b.dataset.prepare}/start-preparation`, {}, `Order ${b.dataset.prepare} is being prepared`));
   }
@@ -70,6 +104,7 @@ function wireTickets() {
 }
 
 async function act(path, body, message) {
+  refreshHeld = false; // loadBoard below refreshes everything anyway
   try {
     await api(path, { method: 'POST', body });
     toast(message);
@@ -276,9 +311,19 @@ async function loadForecast() {
   }
 }
 
+// While staff are typing a reject reason, a live refresh would wipe the form.
+// Hold the refresh and run it once the form is closed.
+let refreshHeld = false;
+const rejectFormOpen = () => Boolean(document.querySelector('[data-reject-box] form'));
+
 onLiveEvents((type, event) => {
   if (type === 'OrderSubmitted') toast(`New order ${event.orderId}`);
-  if (current === 'orders') loadBoard(event.orderId);
+  if (current !== 'orders') return;
+  if (rejectFormOpen()) {
+    refreshHeld = true;
+    return;
+  }
+  loadBoard(event.orderId);
 });
 
 select('orders');

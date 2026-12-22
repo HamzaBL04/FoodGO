@@ -1,4 +1,4 @@
-import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, sunTrack, STATUS_STEPS, statusChip, paymentChip } from './api.js';
+import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, sunTrack, STATUS_STEPS, statusChip, paymentChip, isClosed, closureNote, CLOSED_LABELS } from './api.js';
 
 const session = await requireSession('CUSTOMER');
 mountTopbar(session, 'Customer');
@@ -152,6 +152,15 @@ function progress(status) {
     `<li class="${i < index || status === 'DELIVERED' ? 'done' : i === index ? 'current' : ''}">${esc(label)}</li>`).join('')}</ol>`;
 }
 
+// ADR-0008 / US-29: cancel before the deadline, in two taps so it is never accidental.
+function cancelControl(o) {
+  if (!o.cancellable) return '';
+  return `<div class="confirm-row" data-cancel-box="${esc(o.orderId)}">
+    <button class="danger small" data-cancel="${esc(o.orderId)}">Cancel order</button>
+    <span class="muted">Possible until the ordering deadline, ${time(o.deadlineSnapshot)}</span>
+  </div>`;
+}
+
 function orderCard(o, flashId) {
   return `<article class="order-card ${o.orderId === flashId ? 'flash' : ''}" id="o-${esc(o.orderId)}">
     <header><span class="order-id">${esc(o.orderId)}</span>${statusChip(o.status)}</header>
@@ -159,7 +168,8 @@ function orderCard(o, flashId) {
     <p>${o.items.map((i) => `${i.quantity} × ${esc(i.name)}`).join(', ')}</p>
     <p><strong>${tnd(o.total)}</strong> ${paymentChip(o.paymentMethod, o.paymentStatus)}</p>
     ${o.delivery ? `<p class="muted">Delivery person: ${esc(o.delivery.deliveryPersonName)}${o.delivery.completedAt ? `, delivered at ${time(o.delivery.completedAt)}` : ''}</p>` : ''}
-    ${progress(o.status)}
+    ${isClosed(o.status) ? closureNote(o.closure) : progress(o.status)}
+    ${cancelControl(o)}
   </article>`;
 }
 
@@ -174,15 +184,41 @@ async function loadOrders(flashId) {
         : `<div class="empty"><p>You have not ordered for today yet. Pick a restaurant and order before its deadline.</p></div>`)
       + (earlier.length ? `<h3 style="margin-top:2rem">Earlier orders</h3><table class="data">${earlier.map((o) => `
           <tr><td><strong>${esc(o.orderId)}</strong><br><span class="muted">${esc(o.serviceDate)}, ${esc(o.restaurantName)}</span></td>
-          <td>${o.items.map((i) => `${i.quantity} × ${esc(i.name)}`).join(', ')}</td><td class="num">${tnd(o.total)}</td></tr>`).join('')}</table>` : '');
+          <td>${o.items.map((i) => `${i.quantity} × ${esc(i.name)}`).join(', ')}${isClosed(o.status) ? `<br>${statusChip(o.status)}` : ''}</td><td class="num">${tnd(o.total)}</td></tr>`).join('')}</table>` : '');
+    wireCancel();
   } catch (err) {
     showError(err);
   }
 }
 
+function wireCancel() {
+  for (const b of document.querySelectorAll('[data-cancel]')) {
+    b.addEventListener('click', () => {
+      const id = b.dataset.cancel;
+      const box = document.querySelector(`[data-cancel-box="${CSS.escape(id)}"]`);
+      box.innerHTML = `<span>Cancel order ${esc(id)}?</span>
+        <button class="danger small" data-cancel-yes>Yes, cancel it</button>
+        <button class="secondary small" data-cancel-no>Keep my order</button>`;
+      box.querySelector('[data-cancel-no]').addEventListener('click', () => loadOrders());
+      box.querySelector('[data-cancel-yes]').addEventListener('click', async (e) => {
+        e.target.disabled = true;
+        try {
+          const { order } = await api(`/customer/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+          toast(order.paymentMethod === 'E_PAYMENT' ? `Order ${id} cancelled. Your payment is refunded.` : `Order ${id} cancelled.`);
+        } catch (err) {
+          showError(err);
+        }
+        loadOrders();
+      });
+    });
+  }
+}
+
+const statusName = (status) => CLOSED_LABELS[status] || (STATUS_STEPS.find(([s]) => s === status) || [null, status])[1];
+
 onLiveEvents((type, event) => {
   if (state.view === 'orders') loadOrders(event.orderId);
-  if (type === 'OrderStatusChanged') toast(`Order ${event.orderId}: ${(STATUS_STEPS.find(([s]) => s === event.status) || [null, event.status])[1]}`);
+  if (type === 'OrderStatusChanged') toast(`Order ${event.orderId}: ${statusName(event.status)}`);
 });
 
 $('#back').addEventListener('click', () => select('restaurants'));

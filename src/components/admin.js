@@ -4,6 +4,8 @@ const { AppError } = require('../domain/errors');
 const { newId } = require('../domain/ids');
 const { isValidDeadline, localDateString } = require('../domain/deadline');
 const { zoneLabel } = require('../domain/serviceArea');
+const { fromMillimes } = require('../domain/money');
+const { reasonLabel } = require('../domain/closeReasons');
 
 /**
  * Platform administration (UN-24, FR-29, SDD §5.1.5). Platform scope, not
@@ -56,8 +58,22 @@ function createAdminComponent({ repos, clock, auth }) {
       if (row.status) entry.today[row.status] = row.n;
       byRestaurant.set(row.restaurantId, entry);
     }
+    // ADR-0008 / US-20: today's failed deliveries, so the admin can follow them up.
+    const failedDeliveries = repos.platform.failedDeliveries(serviceDate).map((f) => ({
+      orderId: f.orderId,
+      restaurantName: f.restaurantName,
+      deliveryPersonName: f.deliveryPersonName,
+      reasonCode: f.closedReasonCode,
+      reason: reasonLabel(f.closedReasonCode),
+      note: f.closedReasonNote || null,
+      at: f.closedAt,
+      paymentMethod: f.paymentMethod,
+      paymentStatus: f.paymentStatus,
+      total: fromMillimes(f.totalMillimes),
+    }));
     return {
       serviceDate,
+      failedDeliveries,
       totals: repos.platform.counts(),
       restaurants: [...byRestaurant.values()],
       recentEvents: repos.platform.recentAudit(30),

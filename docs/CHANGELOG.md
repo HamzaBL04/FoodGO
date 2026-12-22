@@ -5,6 +5,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 ## [Unreleased]
 
 ### Added
+- Orders can end without delivery (ADR-0008, rules decided by Hamza on 21 Dec 2026, teammates to confirm): a customer cancels before the deadline (`POST /customer/orders/{orderId}/cancel`, US-29); staff reject before assignment with a reason the customer sees (`POST /restaurants/{restaurantId}/orders/{orderId}/reject`, US-34); the assigned courier records a failed delivery with a reason (`POST /delivery/assignments/{assignmentId}/fail`, US-20). New order states CANCELLED, REJECTED, DELIVERY_FAILED; payment statuses REFUNDED and VOID (sandbox refund); migration 004 stores the reason. The admin monitor lists today's failed deliveries; the restaurant board has a Closed column. Order views gain `cancellable` and `closure`. State diagram in `docs/uml/state-order.mmd`.
 - Public demo deployment on Render's free plan (US-31): `render.yaml` Blueprint, `docs/deployment.md` with the free plan's limits (sleeps when idle, demo data resets on restart), and a `TRUST_PROXY` setting so the sign-in rate limit counts each visitor behind the host's proxy.
 - AI-First Activity 1 (SRS with prompt engineering): 11 prompts run in fresh Claude sessions, raw outputs and comparisons (`docs/activity1-prompt-engineering/`).
 - Branch protection on `main` (ruleset "protect main": PR + 1 approval + 3 checks, no bypass), with evidence in the Setup Report; merge checklist in `CONTRIBUTING.md`.
@@ -19,6 +20,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 - Lab 5 design practical session: filled-in handout (.docx), markdown worksheet, SDD Sections 1–2 skeleton, UC-15 forecast sequence diagram (`docs/lab5-design/`).
 
 ### Changed
+- The prep forecast leaves cancelled and rejected orders out of its input, since they were never cooked (failed deliveries still count).
 - Signed-in pages (customer, restaurant, delivery, admin) restyled to match the new sign-in look, without photos: Plus Jakarta Sans everywhere, white sticky top bar, pill-shaped tabs, rounded cards with soft shadows, one orange action colour, a floating cart bar, and short entrance motion that is off under reduced motion. Status chips keep their text labels. Bricolage Grotesque and IBM Plex Sans font files removed (no longer used). No API or behaviour change.
 - Fixed: on the restaurant menu and other table cards, the Remove buttons no longer spill out of the card; table controls are compact and a table too wide for a phone scrolls inside its card.
 - Sign-in redesign: the main page (`/`) is now for customers only (phone number, then a 6-box code that accepts paste and SMS autofill); staff, delivery people and administrators sign in on a new **Partner sign in** page (`/staff`), linked from the main page. Full-bleed photo with a bottom sheet on phones, photo panel on desktop, Plus Jakarta Sans and an orange action colour that passes 4.5:1. Errors now appear under the field instead of a toast. Signing out or an expired session sends staff back to `/staff`. No API change.

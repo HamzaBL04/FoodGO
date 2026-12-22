@@ -24,6 +24,16 @@ function createPlatformRepository(db) {
     ordersByStatus: db.prepare(`SELECT r.restaurant_id, r.name, o.status, COUNT(*) AS n
       FROM restaurant r LEFT JOIN orders o ON o.restaurant_id = r.restaurant_id AND o.service_date = ?
       GROUP BY r.restaurant_id, o.status ORDER BY r.name`),
+    // ADR-0008 / US-20: failed deliveries for the admin monitor. No customer
+    // details: the admin needs the restaurant, the courier and the reason.
+    failedDeliveries: db.prepare(`SELECT o.order_id, o.restaurant_id, r.name AS restaurant_name, dp.full_name AS delivery_person_name,
+        o.closed_reason_code, o.closed_reason_note, o.closed_at, o.payment_method, o.payment_status, o.total_millimes
+      FROM orders o
+      JOIN restaurant r ON r.restaurant_id = o.restaurant_id
+      LEFT JOIN delivery_assignment a ON a.order_id = o.order_id
+      LEFT JOIN delivery_person dp ON dp.delivery_person_id = a.delivery_person_id
+      WHERE o.status = 'DELIVERY_FAILED' AND o.service_date = ?
+      ORDER BY o.closed_at DESC`),
     counts: db.prepare(`SELECT
         (SELECT COUNT(*) FROM restaurant) AS restaurants,
         (SELECT COUNT(*) FROM customer) AS customers,
@@ -47,6 +57,7 @@ function createPlatformRepository(db) {
     recentAudit: (limit = 25) => mapRows(st.recentAudit.all(limit)),
 
     ordersByStatus: (serviceDate) => mapRows(st.ordersByStatus.all(serviceDate)),
+    failedDeliveries: (serviceDate) => mapRows(st.failedDeliveries.all(serviceDate)),
     counts: () => mapRow(st.counts.get()),
   };
 }
