@@ -5,7 +5,8 @@ const globals = require('globals');
 
 module.exports = [
   {
-    ignores: ['node_modules/**', 'coverage/**', 'data/**', 'docs/**', 'demo/**'],
+    // src/public/vendor holds third-party libraries served as-is (ADR-0009).
+    ignores: ['node_modules/**', 'coverage/**', 'data/**', 'docs/**', 'demo/**', 'src/public/vendor/**'],
   },
   js.configs.recommended,
   {

@@ -8,11 +8,11 @@ function createCustomerRepository(db) {
     orgList: db.prepare('SELECT * FROM organization ORDER BY name'),
     orgById: db.prepare('SELECT * FROM organization WHERE organization_id = ?'),
     orgByName: db.prepare('SELECT * FROM organization WHERE lower(name) = lower(?)'),
-    insertOrg: db.prepare(`INSERT INTO organization (organization_id, name, type, status, service_zone)
-      VALUES (@organizationId, @name, @type, 'ACTIVE', @serviceZone)`),
+    insertOrg: db.prepare(`INSERT INTO organization (organization_id, name, type, status, service_zone, latitude, longitude)
+      VALUES (@organizationId, @name, @type, 'ACTIVE', @serviceZone, @latitude, @longitude)`),
     customerByPhone: db.prepare('SELECT * FROM customer WHERE phone_number = ?'),
     customerById: db.prepare(`SELECT c.*, o.name AS organization_name, o.type AS organization_type,
-        o.service_zone AS organization_zone
+        o.service_zone AS organization_zone, o.latitude, o.longitude
       FROM customer c JOIN organization o ON o.organization_id = c.organization_id WHERE c.customer_id = ?`),
     insertCustomer: db.prepare(`INSERT INTO customer (customer_id, full_name, phone_number, organization_id, status, created_at)
       VALUES (@customerId, @fullName, @phoneNumber, @organizationId, 'ACTIVE', @createdAt)`),
@@ -43,7 +43,7 @@ function createCustomerRepository(db) {
     listOrganizations: () => mapRows(st.orgList.all()),
     findOrganization: (id) => mapRow(st.orgById.get(id)),
     findOrganizationByName: (name) => mapRow(st.orgByName.get(name)),
-    insertOrganization: (org) => st.insertOrg.run({ serviceZone: null, ...org }),
+    insertOrganization: (org) => st.insertOrg.run({ serviceZone: null, latitude: null, longitude: null, ...org }),
 
     findCustomerByPhone: (phone) => mapRow(st.customerByPhone.get(phone)),
     findCustomer: (customerId) => mapRow(st.customerById.get(customerId)),

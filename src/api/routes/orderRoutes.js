@@ -19,6 +19,14 @@ function customerOrderRoutes({ components }) {
   });
   router.get('/', (req, res) => res.json({ orders: orders.listOwnOrders(req.principal) }));
   router.get('/:orderId', (req, res) => res.json({ order: orders.getOwnOrder(req.principal, req.params.orderId) }));
+  // ADR-0009: live map + ETA for this customer's own order only (BR-15).
+  router.get('/:orderId/tracking', async (req, res, next) => {
+    try {
+      res.json({ tracking: await components.tracking.getTracking(req.principal, req.params.orderId) });
+    } catch (err) {
+      next(err);
+    }
+  });
   // ADR-0008 / US-29: cancel before the deadline, own orders only.
   router.post('/:orderId/cancel', (req, res) => res.json({ order: orders.cancelOrder(req.principal, req.params.orderId) }));
 
@@ -47,6 +55,14 @@ function restaurantOrderRoutes({ components }) {
     const { restaurantId, orderId } = req.params;
     res.json({ order: components.delivery.assignOrder(req.principal, restaurantId, orderId, req.valid.deliveryPersonId) });
   });
+  // ADR-0009: staff map for an order in their own restaurant (BR-15).
+  router.get('/:orderId/tracking', async (req, res, next) => {
+    try {
+      res.json({ tracking: await components.tracking.getTracking(req.principal, req.params.orderId) });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   return router;
 }
@@ -66,6 +82,11 @@ function eventRoutes({ components }) {
     const unsubscribe = notifications.subscribe((event) => {
       if (!notifications.visibleTo(req.principal, event)) return;
       const minimal = { type: event.type, orderId: event.orderId, status: event.status, at: event.at };
+      if (event.type === 'DeliveryLocationUpdated') {
+        minimal.latitude = event.latitude;
+        minimal.longitude = event.longitude;
+        minimal.etaMinutes = event.etaMinutes;
+      }
       res.write(`event: ${event.type}\ndata: ${JSON.stringify(minimal)}\n\n`);
     });
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);

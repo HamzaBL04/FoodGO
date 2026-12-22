@@ -648,6 +648,41 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /customer/orders/{orderId}/tracking:
+    get:
+      tags: [Orders]
+      operationId: getMyDeliveryTracking
+      summary: Live delivery map and ETA for one of my orders
+      description: |
+        ADR-0009. Returns the restaurant, snapshotted destination and
+        latest courier position for the customer's own order, plus an ETA from the
+        local road map or optional OSRM. No ping history and no other
+        customer's data (BR-15). CUSTOMER only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OrderIdPath'
+      responses:
+        '200':
+          description: The tracking view.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tracking]
+                properties:
+                  tracking:
+                    $ref: '#/components/schemas/DeliveryTracking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /customer/orders/{orderId}/cancel:
     post:
       tags: [Orders]
@@ -884,6 +919,38 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/DeliveryConflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /restaurants/{restaurantId}/orders/{orderId}/tracking:
+    get:
+      tags: [Restaurant, Orders]
+      operationId: getRestaurantDeliveryTracking
+      summary: Live delivery map and ETA for an order in my restaurant
+      description: ADR-0009. Same tracking view as the customer, for staff of the order's restaurant only (BR-15).
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantIdPath'
+        - $ref: '#/components/parameters/OrderIdPath'
+      responses:
+        '200':
+          description: The tracking view.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tracking]
+                properties:
+                  tracking:
+                    $ref: '#/components/schemas/DeliveryTracking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRestaurant'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -1907,6 +1974,106 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /delivery/assignments/{assignmentId}/location:
+    post:
+      tags: [Delivery]
+      operationId: postDeliveryLocation
+      summary: Share my live location while on the way
+      description: |
+        ADR-0009. Optional opt-in from the courier's page while the
+        assignment is STARTED. Throttled to one stored ping per 4 seconds and 60
+        HTTP requests per minute; coordinates outside the Lac 3 / ZI Le Kram
+        bounding box are refused (VAL-001). Publishes `DeliveryLocationUpdated`
+        to the BR-15-filtered SSE stream. DELIVERY only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssignmentIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LocationPingRequest'
+            example:
+              latitude: 36.8352
+              longitude: 10.3038
+              accuracyMeters: 25
+      responses:
+        '200':
+          description: 'The stored ping (or `{ recorded: false }` when throttled).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [location]
+                properties:
+                  location:
+                    type: object
+                    properties:
+                      recorded: { type: boolean }
+                      latitude: { type: number }
+                      longitude: { type: number }
+                      accuracyMeters: { type: number, nullable: true }
+                      etaMinutes: { type: integer, nullable: true }
+                      at: { type: string, format: date-time }
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: DEL-001 — the assignment is not STARTED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: DEL-001, message: Live location can only be shared while on the way }
+        '429':
+          description: Too many location updates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /delivery/assignments/{assignmentId}/tracking:
+    get:
+      tags: [Delivery]
+      operationId: getMyAssignmentTracking
+      summary: Live delivery map and ETA for my assignment
+      description: ADR-0009. Same tracking view as the customer, for the assigned courier only (BR-15).
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/AssignmentIdPath'
+      responses:
+        '200':
+          description: The tracking view.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tracking]
+                properties:
+                  tracking:
+                    $ref: '#/components/schemas/DeliveryTracking'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   # ---------------------------------------------------------------- Admin
   /admin/restaurants:
     get:
@@ -2191,7 +2358,7 @@ paths:
             ```
 
             The payload is deliberately minimal (`type`, `orderId`, `status`, `at`); clients
-            fetch details through the REST endpoints.
+            fetch details through the REST endpoints. `DeliveryLocationUpdated` (ADR-0009) also carries `latitude`, `longitude` and `etaMinutes`.
 
             | `type` | Raised when | `status` carried | Visible to |
             |---|---|---|---|
@@ -2201,6 +2368,7 @@ paths:
             | `DeliveryStatusChanged` (E-04) | delivery started / confirmed | `OUT_FOR_DELIVERY` or `DELIVERED` | customer, staff, assignee |
             | `PaymentStatusChanged` (E-05) | cash marked collected at delivery | `DELIVERED` (order status) | customer, staff, assignee |
             | `OrderStatusChanged` | any order status change | new order status | customer, staff; assignee only for changes made through delivery management (`ASSIGNED`, `OUT_FOR_DELIVERY`, `DELIVERED`) |
+            | `DeliveryLocationUpdated` | courier shared a position while on the way | — | customer, staff, assignee (BR-15 filtered) |
 
             When the client disconnects the subscription is released.
           content:
@@ -3087,6 +3255,16 @@ components:
                 maximum: 50
         paymentMethod:
           $ref: '#/components/schemas/PaymentMethod'
+        destinationLocation:
+          type: object
+          description: |
+            Optional device coordinates shared by the customer at checkout (ADR-0009). Snapshotted on the order; must lie inside the Lac 3 / ZI Le Kram
+            bounding box (36.82–36.85 N, 10.28–10.32 E), otherwise VAL-001. When
+            omitted, the workplace coordinates are used.
+          required: [latitude, longitude]
+          properties:
+            latitude: { type: number, minimum: 36.82, maximum: 36.85 }
+            longitude: { type: number, minimum: 10.28, maximum: 10.32 }
 
     SubmitOrderResponse:
       type: object
@@ -3232,6 +3410,67 @@ components:
           type: string
           minLength: 3
           description: Must be an ACTIVE delivery person of this restaurant (I-8).
+
+    LocationPingRequest:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: 36.82, maximum: 36.85 }
+        longitude: { type: number, minimum: 10.28, maximum: 10.32 }
+        accuracyMeters: { type: number, minimum: 0, maximum: 5000 }
+
+    DeliveryTracking:
+      type: object
+      description: |
+        ADR-0009. Map endpoints and latest courier position only —
+        never a history of pings. `tileStyle` is OpenFreeMap Positron (no key).
+      required: [orderId, status, live, mapAvailable, center, tileStyle, attribution, origin, destination, courier, distanceKm, etaMinutes, routeSource, path]
+      properties:
+        orderId: { type: string }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        live: { type: boolean, description: True once the courier is on the way and has shared a position. }
+        mapAvailable: { type: boolean, description: False when endpoints have no coordinates. }
+        center:
+          type: object
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            zoom: { type: number }
+        tileStyle: { type: string, example: 'https://tiles.openfreemap.org/styles/positron' }
+        attribution: { type: string, example: '© OpenMapTiles · © OpenStreetMap contributors' }
+        origin:
+          type: object
+          nullable: true
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            label: { type: string }
+        destination:
+          type: object
+          nullable: true
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            label: { type: string }
+        courier:
+          type: object
+          nullable: true
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+            accuracyMeters: { type: number, nullable: true }
+            at: { type: string, format: date-time }
+        distanceKm: { type: number, nullable: true }
+        etaMinutes: { type: integer, nullable: true }
+        routeSource:
+          type: string
+          enum: [roads, offline, osrm]
+          description: roads = our own road map; offline = straight-line guess; osrm = the optional outside service.
+        path:
+          type: array
+          nullable: true
+          description: The way still to go, as [latitude, longitude] points along the roads. Null when no road is known.
+          items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
 
     # ------------------------------------------------------------ delivery
     Assignment:
@@ -3686,7 +3925,7 @@ components:
       properties:
         type:
           type: string
-          enum: [OrderSubmitted, OrderConfirmed, DeliveryAssigned, DeliveryStatusChanged, PaymentStatusChanged, OrderStatusChanged]
+          enum: [OrderSubmitted, OrderConfirmed, DeliveryAssigned, DeliveryStatusChanged, PaymentStatusChanged, OrderStatusChanged, DeliveryLocationUpdated]
         orderId:
           type: string
           example: FG-7K2P9Q

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FoodGO — My lunch</title>
+  <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
 <body>
@@ -35,6 +36,11 @@
       <div class="panel">
         <p class="muted" id="checkout-restaurant"></p>
         <table class="lines" id="checkout-lines"></table>
+        <div class="location-share">
+          <button class="secondary small" type="button" id="share-checkout-location">Use my current location</button>
+          <span class="location-status" id="checkout-location-status"></span>
+          <span class="muted">Optional · helps your courier find you</span>
+        </div>
         <h3>How do you want to pay?</h3>
         <div id="methods"></div>
         <p class="muted" id="checkout-deadline"></p>

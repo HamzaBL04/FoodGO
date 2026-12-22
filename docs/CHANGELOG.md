@@ -5,6 +5,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 ## [Unreleased]
 
 ### Added
+- Live GPS delivery tracking and customer ETA (ADR-0009, proposed by Ali Chamakh and accepted by Hamza on 22 Dec 2026; US-36–US-38): MapLibre GL JS v6 self-hosted in `src/public/vendor/` with OpenFreeMap Positron tiles (no API key, sign-up or credit card), local routing by default with optional free FOSSGIS OSRM via `FOODGO_OSRM_URL`, migrations 005–006, `src/domain/geo.js`, `src/adapters/routingAdapter.js`, `src/components/deliveryTracking.js`, `src/public/js/map.js`, customer/staff/courier tracking endpoints and BR-15-filtered `DeliveryLocationUpdated` SSE events, CSP tightened to the tile host, 9 new tests.
 - **Kitchen Day** tab for restaurant staff (US-35), read only: *Plan* shows today's orders per dish beside today's forecast, *Cook* shows one large number per dish. The server clock suggests Plan before the deadline and Cook after it; staff can open either. New route `GET /restaurants/{restaurantId}/kitchen`. Cancelled and rejected orders are not counted, a renamed dish counts once, and the page updates when an order arrives or is cancelled. No order status changes and no AI-written text on this page.
 - Orders can end without delivery (ADR-0008, rules decided by Hamza on 21 Dec 2026, teammates to confirm): a customer cancels before the deadline (`POST /customer/orders/{orderId}/cancel`, US-29); staff reject before assignment with a reason the customer sees (`POST /restaurants/{restaurantId}/orders/{orderId}/reject`, US-34); the assigned courier records a failed delivery with a reason (`POST /delivery/assignments/{assignmentId}/fail`, US-20). New order states CANCELLED, REJECTED, DELIVERY_FAILED; payment statuses REFUNDED and VOID (sandbox refund); migration 004 stores the reason. The admin monitor lists today's failed deliveries; the restaurant board has a Closed column. Order views gain `cancellable` and `closure`. State diagram in `docs/uml/state-order.mmd`.
 - Public demo deployment on Render's free plan (US-31): `render.yaml` Blueprint, `docs/deployment.md` with the free plan's limits (sleeps when idle, demo data resets on restart), and a `TRUST_PROXY` setting so the sign-in rate limit counts each visitor behind the host's proxy.
@@ -19,6 +20,13 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 - Lab 3 requirements-engineering practical session: worksheet (markdown + PDF) and SRS skeleton with revised Sections 4–5; joining rule numbered BR-18 (`docs/lab3-practical/`).
 - `scripts/md-to-pdf.js` embeds local images and can join several files into one PDF.
 - Lab 5 design practical session: filled-in handout (.docx), markdown worksheet, SDD Sections 1–2 skeleton, UC-15 forecast sequence diagram (`docs/lab5-design/`).
+
+### Fixed
+- The delivery map draws the way along real roads instead of one straight line (`src/domain/roadGraph.js`, OpenStreetMap extract in `src/adapters/data/`); a dashed line marks a guess. The tracking API gains `path`.
+- Demo places and the allowed GPS box are in the real Lac 3 / Zone Industrielle Le Kram; they had been set in central Tunis, so real positions in the area were refused (migration 007).
+- The map's stylesheet is loaded, so the restaurant, destination and courier pins show.
+- Courier positions are now deleted once they are 2 hours old, as ADR-0009 says, even when the delivery is finished and sends no new position (checked at start-up and every 10 minutes).
+- The customer's live map no longer goes blank when another of their orders is updated.
 
 ### Changed
 - The prep forecast leaves cancelled and rejected orders out of its input, since they were never cooked (failed deliveries still count).

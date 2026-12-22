@@ -51,6 +51,10 @@ npm run lint         # ESLint
 
 API documentation: **http://localhost:3000/api/docs** (Swagger UI, from [`docs/api/openapi.yaml`](docs/api/openapi.yaml)).
 
+### Live delivery map (ADR-0009)
+
+Customers and couriers get an optional live map and ETA. No API key, sign-up or credit card is needed: MapLibre GL JS v6 is self-hosted in `src/public/vendor/` (BSD-3-Clause) and tiles come from OpenFreeMap Positron (`© OpenMapTiles · © OpenStreetMap contributors`). The path and ETA follow real roads from an OpenStreetMap extract stored in the repository (ODbL), so no position is sent outside; setting `FOODGO_OSRM_URL` (e.g. `https://routing.openstreetmap.de/routed-car/route/v1`) uses that outside service instead (it then receives the exact positions), with automatic local fallback. Customers may optionally share their location at checkout, and couriers may opt in to share their position while on the way; coordinates are limited to the Lac 3 / ZI Le Kram service area, and tracking is strictly scoped (BR-15). The rules were proposed by Ali and accepted by Hamza — see [`docs/decisions/0009-gps-delivery-tracking.md`](docs/decisions/0009-gps-delivery-tracking.md).
+
 ## Demo credentials
 
 | Role | Sign in with | Password |

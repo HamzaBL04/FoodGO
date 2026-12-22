@@ -5,6 +5,7 @@ const { newId, newOrderId } = require('../domain/ids');
 const { fromMillimes } = require('../domain/money');
 const { evaluateDeadline, localDateString } = require('../domain/deadline');
 const { assertInServiceArea, zoneLabel } = require('../domain/serviceArea');
+const { assertCoordinates, hasCoordinates } = require('../domain/geo');
 const { ORDER_STATUS, transition, labelOf, allowedNext } = require('../domain/orderState');
 const { REJECT_REASONS, reasonLabel, assertReason } = require('../domain/closeReasons');
 const { EVENTS } = require('./notificationComponent');
@@ -101,7 +102,7 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
    * Verify membership, read deadline, read availability, write order + items +
    * payment row + deadline snapshot — all or nothing (T1).
    */
-  function submitOrder(principal, { restaurantId, items, paymentMethod }, { idempotencyKey } = {}) {
+  function submitOrder(principal, { restaurantId, items, paymentMethod, destinationLocation }, { idempotencyKey } = {}) {
     const customerId = principal.subjectId;
     if (idempotencyKey) {
       const existing = repos.orders.findOrderIdByRequest(customerId, idempotencyKey);
@@ -115,6 +116,14 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
       // FR-32 / BR-17: only Lac 3 / Zone Industrielle Le Kram (ADR-0007).
       const workplace = repos.customers.findCustomer(customerId);
       assertInServiceArea({ restaurantZone: restaurant.serviceZone, workplaceZone: workplace.organizationZone });
+      // ADR-0009: snapshot the delivery destination (D-04). The customer may
+      // share their device location at checkout; otherwise the workplace
+      // coordinates are used. A coordinate outside the service area is refused.
+      const destination = destinationLocation
+        ? { ...assertCoordinates(destinationLocation.latitude, destinationLocation.longitude), source: 'CUSTOMER_DEVICE' }
+        : hasCoordinates({ lat: workplace.latitude, lng: workplace.longitude })
+          ? { lat: workplace.latitude, lng: workplace.longitude, source: 'WORKPLACE' }
+          : { lat: null, lng: null, source: null };
 
       const now = clock.now();
       const gate = evaluateDeadline(now, restaurant.orderingDeadline); // BR-01
@@ -137,6 +146,9 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
         serviceDate: gate.serviceDate,
         deadlineSnapshot: gate.deadline.toISOString(), // D-04
         clientRequestId: idempotencyKey || null,
+        destinationLat: destination.lat,
+        destinationLng: destination.lng,
+        destinationSource: destination.source,
       };
       repos.orders.insertOrder(order);
       for (const { item, quantity } of lines) {

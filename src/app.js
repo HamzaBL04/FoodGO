@@ -25,7 +25,18 @@ function createApp(ctx, { logger = console } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', ctx.config.trustProxy ?? 'loopback'); // US-31, see config.js
-  app.use(helmet());
+  // ADR-0009: MapLibre self-hosted from /vendor, tiles from OpenFreeMap.
+  // Only the tile host is added to the default helmet CSP; workers stay local.
+  app.use(helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'img-src': ["'self'", 'data:', 'https://tiles.openfreemap.org'],
+        'connect-src': ["'self'", 'https://tiles.openfreemap.org'],
+        'worker-src': ["'self'", 'blob:'],
+      },
+    },
+  }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
