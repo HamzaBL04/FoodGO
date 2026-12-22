@@ -67,14 +67,17 @@ export function showError(err) {
   toast(err instanceof ApiError ? err.message : 'Network problem. Check your connection and try again.', 'error');
 }
 
-/** Loads the session or sends the visitor to the sign-in page. */
+/** Customers sign in on "/", staff, delivery people and admins on "/staff". */
+const signInPage = (role) => (role === 'CUSTOMER' ? '/' : '/staff');
+
+/** Loads the session or sends the visitor to the sign-in page for that role. */
 export async function requireSession(role) {
   try {
     const { session } = await api('/auth/session');
     if (role && session.role !== role) throw new Error('wrong role');
     return session;
   } catch {
-    window.location.href = '/';
+    window.location.href = signInPage(role);
     return new Promise(() => {});
   }
 }
@@ -84,7 +87,7 @@ export function mountTopbar(session, subtitle) {
   who.innerHTML = `<strong>${esc(session.fullName)}</strong>${esc(subtitle || session.restaurantName || '')}`;
   document.querySelector('#signout').addEventListener('click', async () => {
     await api('/auth/signout', { method: 'POST' }).catch(() => {});
-    window.location.href = '/';
+    window.location.href = signInPage(session.role);
   });
 }
 

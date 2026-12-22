@@ -7,13 +7,15 @@ const request = require('supertest');
 
 test('every role page and its script are served', async () => {
   const { app } = createTestApp();
-  for (const page of ['/', '/customer', '/restaurant', '/delivery', '/admin']) {
+  for (const page of ['/', '/staff', '/customer', '/restaurant', '/delivery', '/admin']) {
     const res = await request(app).get(page);
     assert.equal(res.status, 200, page);
     assert.match(res.headers['content-type'], /text\/html/);
     assert.match(res.text, /<script type="module" src="\/js\/\w+\.js"><\/script>/);
   }
-  for (const asset of ['/js/api.js', '/js/customer.js', '/css/app.css', '/fonts/ibm-plex-sans-latin-400-normal.woff2']) {
+  for (const asset of ['/js/api.js', '/js/customer.js', '/js/signin.js', '/js/staff.js', '/css/app.css', '/css/signin.css',
+    '/fonts/ibm-plex-sans-latin-400-normal.woff2', '/fonts/plus-jakarta-sans-latin-800-normal.woff2',
+    '/img/signin-lunch.webp', '/img/signin-kitchen.webp']) {
     assert.equal((await request(app).get(asset)).status, 200, asset);
   }
 });
@@ -43,9 +45,28 @@ test('API documentation is served from docs/api/openapi.yaml', async () => {
   assert.match(ui.text, /swagger-ui/);
 });
 
-test('the sign-in page has no role picker: one form for staff, couriers and admins', async () => {
+test('FR-03: the main page is for customers only; staff, couriers and admins sign in on /staff', async () => {
   const { app } = createTestApp();
-  const res = await request(app).get('/');
-  assert.doesNotMatch(res.text, /name="role"/);
-  assert.match(res.text, /id="password-signin"/);
+  const home = await request(app).get('/');
+  assert.match(home.text, /id="otp-request"/);
+  assert.match(home.text, /autocomplete="one-time-code"/);
+  assert.doesNotMatch(home.text, /id="password-signin"/);
+  assert.match(home.text, /href="\/staff"/);
+
+  const staff = await request(app).get('/staff');
+  assert.match(staff.text, /id="password-signin"/);
+  assert.doesNotMatch(staff.text, /name="role"/, 'no role picker: the server takes the role from the account');
+  assert.doesNotMatch(staff.text, /id="otp-request"/);
+  assert.match(staff.text, /href="\/"/);
+});
+
+test('sign-in pages keep inputs labelled and demo accounts hidden until demo mode is confirmed', async () => {
+  const { app } = createTestApp();
+  for (const page of ['/', '/staff']) {
+    const html = (await request(app).get(page)).text;
+    for (const [, id] of html.matchAll(/<input[^>]*\bid="([^"]+)"/g)) {
+      assert.match(html, new RegExp(`<label for="${id}"`), `${page}: #${id} has a visible label`);
+    }
+    assert.match(html, /class="demo" data-demo hidden/, `${page}: demo block starts hidden`);
+  }
 });

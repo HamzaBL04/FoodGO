@@ -213,21 +213,7 @@ table.data td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .facts dt { font-size: var(--step--1); color: var(--ink-soft); margin-top: 0.75rem; }
 .facts dd { margin: 0; font-weight: 600; font-size: var(--step-1); }
 
-/* ---------- sign-in ---------- */
-.signin { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.signin .story { background: var(--ink); color: #fff; padding: 3rem clamp(1.5rem, 5vw, 4rem); display: flex; flex-direction: column; justify-content: space-between; }
-.signin .story h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); max-width: 12ch; margin-top: 2.5rem; }
-.signin .story p { color: #c9d0e3; max-width: 38ch; font-size: var(--step-1); }
-.signin .story .day { display: grid; grid-template-columns: auto 1fr; gap: 0.35rem 1rem; color: #c9d0e3; max-width: 34ch; }
-.signin .story .day b { color: var(--sun); font-family: var(--display); font-variant-numeric: tabular-nums; }
-.signin .forms { padding: 3rem clamp(1.5rem, 5vw, 4rem); max-width: 560px; }
-.signin .forms h2 { margin-top: 1.5rem; }
-.demo { margin-top: 2rem; font-size: var(--step--1); background: var(--sun-pale); border-radius: var(--radius-m); padding: 1rem 1.1rem; }
-.demo table { border-collapse: collapse; width: 100%; }
-.demo td { padding: 0.2rem 0.5rem 0.2rem 0; vertical-align: top; }
-.demo code { font-size: 0.85rem; }
-.democode { background: var(--sun-pale); padding: 0.6rem 0.8rem; border-radius: var(--radius-s); margin-bottom: 0.85rem; }
-@media (max-width: 860px) { .signin { grid-template-columns: 1fr; } .signin .story { padding-bottom: 2rem; } .signin .story h1 { margin-top: 1rem; } }
+/* sign-in pages (/ and /staff) use css/signin.css */
 
 /* ---------- forecast ---------- */
 .bar { height: 12px; background: var(--sun); border-radius: 99px; }

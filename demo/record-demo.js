@@ -90,8 +90,8 @@ async function main() {
   const c = cust.page;
   await c.goto(BASE);
   await scene(c, 'Customers sign in with the phone number their restaurant registered (FR-03, BR-05)', async () => {
-    await slowType(c, 'input[name=phoneNumber]', '+21620111222');
-    await c.click('#otp-request button');
+    await slowType(c, '#phone', '20111222');
+    await c.click('#otp-request button[type=submit]');
     await c.waitForSelector('#otp-verify:not([hidden])');
     await pause(1800);
     await caption(c, 'Demo mode: no SMS provider yet, so the one-time code is shown on screen');
@@ -141,11 +141,11 @@ async function main() {
   const staff = await newRole(browser, DESKTOP);
   contexts.push(staff.context);
   const s = staff.page;
-  await s.goto(BASE);
+  await s.goto(`${BASE}/staff`);
   await scene(s, 'Restaurant staff sign in with a password; each account is bound to one restaurant (FR-29, BR-09)', async () => {
     await slowType(s, '#password-signin input[name=identity]', 'staff@darlella.tn');
     await slowType(s, '#password-signin input[name=password]', 'Staff#2026');
-    await s.click('#password-signin button');
+    await s.click('#password-signin button[type=submit]');
     await s.waitForSelector('.ticket');
   });
   await scene(s, "The new order is already on the board, with the customer's verification details (FR-15, FR-16)", async () => {
@@ -192,11 +192,11 @@ async function main() {
   const dlv = await newRole(browser, PHONE);
   contexts.push(dlv.context);
   const d = dlv.page;
-  await d.goto(BASE);
+  await d.goto(`${BASE}/staff`);
   await scene(d, 'The delivery person sees only orders assigned to them (FR-20, BR-08)', async () => {
     await slowType(d, '#password-signin input[name=identity]', 'karim.d');
     await slowType(d, '#password-signin input[name=password]', 'Delivery#2026');
-    await d.click('#password-signin button');
+    await d.click('#password-signin button[type=submit]');
     await d.waitForSelector('.job');
     await pause(1500);
     await d.click('.job');
@@ -222,11 +222,11 @@ async function main() {
   const adm = await newRole(browser, DESKTOP);
   contexts.push(adm.context);
   const a = adm.page;
-  await a.goto(BASE);
+  await a.goto(`${BASE}/staff`);
   await scene(a, 'The administrator monitors the platform and its audit trail, read-only on orders (BG-09)', async () => {
     await slowType(a, '#password-signin input[name=identity]', 'admin@foodgo.tn');
     await slowType(a, '#password-signin input[name=password]', 'Admin#2026');
-    await a.click('#password-signin button');
+    await a.click('#password-signin button[type=submit]');
     await a.waitForSelector('#audit tr:nth-child(2)');
     await pause(3500);
   });
