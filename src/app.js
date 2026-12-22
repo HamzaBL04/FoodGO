@@ -24,7 +24,7 @@ const { deliveryRoutes } = require('./api/routes/deliveryRoutes');
 function createApp(ctx, { logger = console } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 'loopback');
+  app.set('trust proxy', ctx.config.trustProxy ?? 'loopback'); // US-31, see config.js
   app.use(helmet());
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

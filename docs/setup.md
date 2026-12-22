@@ -50,6 +50,7 @@ Demo accounts are listed in the [README](../README.md#demo-credentials). API doc
 | `TZ` | `Africa/Tunis` | Time zone of the ordering deadline |
 | `FOODGO_DEMO_MODE` | `true`, `false` when `NODE_ENV=production` | Show the customer's SMS code on screen (no real SMS provider yet) |
 | `NODE_ENV` | `development` | `production` makes the session cookie `Secure` and turns demo mode off |
+| `TRUST_PROXY` | `loopback` | Express "trust proxy". Set `1` behind one reverse proxy (Render), so the sign-in rate limit counts each visitor, not the proxy. See [deployment.md](deployment.md) |
 | `ANTHROPIC_API_KEY` | empty | Enables the Claude-written note on the Prep forecast |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Model for that note |
 
