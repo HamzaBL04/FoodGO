@@ -11,14 +11,14 @@ const { AppError } = require('./errors');
  * and the map opens centred on the service area.
  */
 const SERVICE_AREA_BOUNDS = Object.freeze({
-  minLat: 36.78,
+  minLat: 36.82,
   maxLat: 36.85,
-  minLng: 10.15,
-  maxLng: 10.28,
+  minLng: 10.28,
+  maxLng: 10.32,
 });
 
 // Approximate centre of Lac 3 / Zone Industrielle Le Kram, Tunis.
-const MAP_CENTER = Object.freeze({ lat: 36.81, lng: 10.205, zoom: 12.2 });
+const MAP_CENTER = Object.freeze({ lat: 36.835, lng: 10.303, zoom: 14 });
 
 const TILE_STYLE = 'https://tiles.openfreemap.org/styles/positron';
 const ATTRIBUTION = '© OpenMapTiles · © OpenStreetMap contributors';
@@ -50,7 +50,7 @@ function hasCoordinates(point) {
   return Boolean(point) && isInServiceArea(point.lat, point.lng);
 }
 
-/** Great-circle distance in kilometres (offline routing fallback). */
+/** Great-circle distance in kilometres (fallback when no road is near). */
 function haversineKm(from, to) {
   if (!hasCoordinates(from) || !hasCoordinates(to)) return null;
   const rad = Math.PI / 180;

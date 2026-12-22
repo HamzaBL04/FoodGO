@@ -39,9 +39,9 @@ const hash = (pw) => bcrypt.hashSync(pw, config.bcryptRounds);
 function seedOrganizations(repos) {
   // ADR-0009: approximate coordinates inside Lac 3 / Zone Industrielle Le Kram.
   const orgs = {
-    lac3Tower: { organizationId: newId('org'), name: 'Lac 3 Business Tower', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8065, longitude: 10.1815 },
-    lac3TechHub: { organizationId: newId('org'), name: 'Lac 3 Tech Hub', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8102, longitude: 10.1905 },
-    kramTextile: { organizationId: newId('org'), name: 'Kram Textile Works', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8135, longitude: 10.2280 },
+    lac3Tower: { organizationId: newId('org'), name: 'Lac 3 Business Tower', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8390, longitude: 10.2983 },
+    lac3TechHub: { organizationId: newId('org'), name: 'Lac 3 Tech Hub', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8340, longitude: 10.3030 },
+    kramTextile: { organizationId: newId('org'), name: 'Kram Textile Works', type: 'WORKPLACE', serviceZone: 'LAC3_ZI_KRAM', latitude: 36.8318, longitude: 10.3062 },
   };
   Object.values(orgs).forEach((o) => repos.customers.insertOrganization(o));
   return orgs;
@@ -237,8 +237,8 @@ function seedDemoData(repos, { clock, historyDays = 28 } = {}) {
       deadline: '23:30', // demo setting: open almost all day so the app can be tried any time
       address: 'Les Berges du Lac, Tunis',
       zone: 'LAC3_ZI_KRAM',
-      latitude: 36.8072,
-      longitude: 10.1865,
+      latitude: 36.8368,
+      longitude: 10.3045,
       menu: MENUS.darLella,
     });
     const kramSnack = seedRestaurant(repos, {
@@ -246,8 +246,8 @@ function seedDemoData(repos, { clock, historyDays = 28 } = {}) {
       deadline: '10:30', // a real morning deadline, to see BR-01 refuse late orders
       address: 'Le Kram, Tunis',
       zone: 'LAC3_ZI_KRAM',
-      latitude: 36.8118,
-      longitude: 10.2265,
+      latitude: 36.8335,
+      longitude: 10.3115,
       menu: MENUS.kramSnack,
     });
 

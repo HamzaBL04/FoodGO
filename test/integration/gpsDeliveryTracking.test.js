@@ -1,14 +1,22 @@
 'use strict';
 
 const { createTestApp, signIn, signInCustomer, DEMO_ACCOUNTS } = require('../helpers');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+const { openDatabase } = require('../../src/db/connection');
+const { createRepositories } = require('../../src/repositories');
+const { seedDemoData } = require('../../src/db/seedData');
+const { fixedClock } = require('../../src/domain/clock');
+const { isInServiceArea } = require('../../src/domain/geo');
 const { startPingSweep } = require('../../src/server');
 
 const V1 = '/api/v1';
-const DESTINATION = { latitude: 36.8102, longitude: 10.1905 }; // Lac 3 Tech Hub
-const PING = { latitude: 36.8094, longitude: 10.2031, accuracyMeters: 25 };
+const DESTINATION = { latitude: 36.8340, longitude: 10.3030 }; // Lac 3 Tech Hub
+const PING = { latitude: 36.8352, longitude: 10.3038, accuracyMeters: 25 };
 
 async function placeOrder(app, seed, { phone = DEMO_ACCOUNTS.omar.phone, destinationLocation } = {}) {
   const customer = await signInCustomer(request, app, phone);
@@ -55,7 +63,11 @@ test('ADR-0009 / US-38: checkout snapshot, courier ping, customer map + live ETA
   assert.equal(before.body.tracking.tileStyle, 'https://tiles.openfreemap.org/styles/positron');
   assert.equal(before.body.tracking.attribution, '© OpenMapTiles · © OpenStreetMap contributors');
   assert.ok(before.body.tracking.etaMinutes >= 2);
-  assert.equal(before.body.tracking.routeSource, 'offline');
+  assert.equal(before.body.tracking.routeSource, 'roads');
+  const { path: way, origin } = before.body.tracking;
+  assert.ok(way.length > 2, 'follows roads, not one straight line');
+  assert.deepEqual(way[0], [origin.lat, origin.lng]);
+  assert.deepEqual(way.at(-1), [DESTINATION.latitude, DESTINATION.longitude]);
 
   const ping = await request(app).post(`${V1}/delivery/assignments/${assignmentId}/location`)
     .set('Authorization', courier).send(PING);
@@ -185,10 +197,10 @@ test('ADR-0009 / BR-15: SSE DeliveryLocationUpdated reaches only the viewer who 
     mine.controller.abort();
     theirs.controller.abort();
 
-    assert.match(myText, /"latitude":36\.8094/);
+    assert.match(myText, /"latitude":36\.8352/);
     assert.match(myText, /"etaMinutes":\d+/);
     assert.equal(theirText.includes('DeliveryLocationUpdated'), false, 'Yasmine never receives Omar\'s location');
-    assert.equal(theirText.includes('36.8094'), false);
+    assert.equal(theirText.includes('36.8352'), false);
   } finally {
     server.close();
   }
@@ -209,7 +221,7 @@ test('ADR-0009 / VAL-001: coordinates outside the service area are refused for p
   const { order } = await placeOrder(app, seed, { phone: DEMO_ACCOUNTS.yasmine.phone });
   const { courier, assignmentId } = await startDelivery(app, seed, order.orderId);
   const farPing = await request(app).post(`${V1}/delivery/assignments/${assignmentId}/location`)
-    .set('Authorization', courier).send({ latitude: 33.88, longitude: 10.2 });
+    .set('Authorization', courier).send({ latitude: 33.88, longitude: 10.3 });
   assert.equal(farPing.status, 400);
   assert.equal(farPing.body.error.code, 'VAL-001');
   const malformed = await request(app).post(`${V1}/delivery/assignments/${assignmentId}/location`)
@@ -225,6 +237,9 @@ test('ADR-0009 / NFR-12: self-hosted MapLibre assets and CSP allow tiles without
   assert.match(csp, /connect-src[^;]*https:\/\/tiles\.openfreemap\.org/);
   assert.match(csp, /img-src[^;]*https:\/\/tiles\.openfreemap\.org/);
   assert.match(csp, /worker-src[^;]*'self'/);
+  for (const page of ['/customer.html', '/delivery.html']) {
+    assert.match((await request(app).get(page)).text, /href="\/vendor\/maplibre-gl\.css"/, `${page}: pins need this stylesheet`);
+  }
   for (const asset of ['/js/map.js', '/vendor/maplibre-gl.mjs', '/vendor/maplibre-gl-worker.mjs', '/vendor/maplibre-gl.css']) {
     assert.equal((await request(app).get(asset)).status, 200, asset);
   }
@@ -257,4 +272,27 @@ test('ADR-0009: the server sweeps old positions at start-up and on a timer, and 
   stop();
   assert.ok(calls >= 2, 'runs again on the timer');
   assert.equal(errors.length, 1);
+});
+
+test('ADR-0009: migration 007 moves places and orders saved in central Tunis to the real area', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'foodgo-')), 'old.db');
+  let db = openDatabase(file);
+  const repos = createRepositories(db);
+  seedDemoData(repos, { clock: fixedClock('2026-12-22T08:00:00+01:00'), historyDays: 1 });
+  db.exec(`DELETE FROM schema_migration WHERE name = '007_kram_coordinates.sql';
+    UPDATE restaurant SET latitude = 36.8072, longitude = 10.1865;
+    UPDATE organization SET latitude = 36.81, longitude = 10.205;
+    INSERT INTO organization (organization_id, name, type, status, service_zone, latitude, longitude)
+      VALUES ('org_x', 'Unknown Place', 'WORKPLACE', 'ACTIVE', 'LAC3_ZI_KRAM', 36.81, 10.205);
+    UPDATE orders SET destination_lat = 36.81, destination_lng = 10.205, destination_source = 'WORKPLACE';`);
+  db.close();
+
+  db = openDatabase(file);
+  assert.equal(db.prepare("SELECT longitude FROM restaurant WHERE name = 'Dar Lella'").get().longitude, 10.3045);
+  assert.equal(db.prepare("SELECT longitude FROM organization WHERE name = 'Unknown Place'").get().longitude, null, 'no made-up pin');
+  const orders = db.prepare('SELECT destination_lat AS lat, destination_lng AS lng FROM orders').all();
+  assert.ok(orders.length > 0);
+  assert.ok(orders.every((o) => isInServiceArea(o.lat, o.lng)));
+  db.close();
+  fs.rmSync(path.dirname(file), { recursive: true });
 });

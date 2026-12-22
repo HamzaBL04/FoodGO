@@ -39,7 +39,7 @@ const config = {
   otpMaxAttempts: 5,
   anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
   anthropicModel: process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
-  // ADR-0009: optional free OSRM routing (FOSSGIS), offline haversine by default.
+  // ADR-0009: optional free OSRM routing (FOSSGIS), local road map by default.
   osrmUrl: process.env.FOODGO_OSRM_URL || '',
 };
 

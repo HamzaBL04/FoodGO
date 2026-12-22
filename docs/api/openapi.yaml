@@ -656,7 +656,7 @@ paths:
       description: |
         ADR-0009. Returns the restaurant, snapshotted destination and
         latest courier position for the customer's own order, plus an ETA from the
-        offline routing fallback or optional OSRM. No ping history and no other
+        local road map or optional OSRM. No ping history and no other
         customer's data (BR-15). CUSTOMER only.
       security:
         - bearerAuth: []
@@ -1997,8 +1997,8 @@ paths:
             schema:
               $ref: '#/components/schemas/LocationPingRequest'
             example:
-              latitude: 36.8094
-              longitude: 10.2031
+              latitude: 36.8352
+              longitude: 10.3038
               accuracyMeters: 25
       responses:
         '200':
@@ -3259,12 +3259,12 @@ components:
           type: object
           description: |
             Optional device coordinates shared by the customer at checkout (ADR-0009). Snapshotted on the order; must lie inside the Lac 3 / ZI Le Kram
-            bounding box (36.78–36.85 N, 10.15–10.28 E), otherwise VAL-001. When
+            bounding box (36.82–36.85 N, 10.28–10.32 E), otherwise VAL-001. When
             omitted, the workplace coordinates are used.
           required: [latitude, longitude]
           properties:
-            latitude: { type: number, minimum: 36.78, maximum: 36.85 }
-            longitude: { type: number, minimum: 10.15, maximum: 10.28 }
+            latitude: { type: number, minimum: 36.82, maximum: 36.85 }
+            longitude: { type: number, minimum: 10.28, maximum: 10.32 }
 
     SubmitOrderResponse:
       type: object
@@ -3415,8 +3415,8 @@ components:
       type: object
       required: [latitude, longitude]
       properties:
-        latitude: { type: number, minimum: 36.78, maximum: 36.85 }
-        longitude: { type: number, minimum: 10.15, maximum: 10.28 }
+        latitude: { type: number, minimum: 36.82, maximum: 36.85 }
+        longitude: { type: number, minimum: 10.28, maximum: 10.32 }
         accuracyMeters: { type: number, minimum: 0, maximum: 5000 }
 
     DeliveryTracking:
@@ -3424,7 +3424,7 @@ components:
       description: |
         ADR-0009. Map endpoints and latest courier position only —
         never a history of pings. `tileStyle` is OpenFreeMap Positron (no key).
-      required: [orderId, status, live, mapAvailable, center, tileStyle, attribution, origin, destination, courier, distanceKm, etaMinutes, routeSource]
+      required: [orderId, status, live, mapAvailable, center, tileStyle, attribution, origin, destination, courier, distanceKm, etaMinutes, routeSource, path]
       properties:
         orderId: { type: string }
         status: { $ref: '#/components/schemas/OrderStatus' }
@@ -3462,7 +3462,15 @@ components:
             at: { type: string, format: date-time }
         distanceKm: { type: number, nullable: true }
         etaMinutes: { type: integer, nullable: true }
-        routeSource: { type: string, enum: [offline, osrm] }
+        routeSource:
+          type: string
+          enum: [roads, offline, osrm]
+          description: roads = our own road map; offline = straight-line guess; osrm = the optional outside service.
+        path:
+          type: array
+          nullable: true
+          description: The way still to go, as [latitude, longitude] points along the roads. Null when no road is known.
+          items: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
 
     # ------------------------------------------------------------ delivery
     Assignment:

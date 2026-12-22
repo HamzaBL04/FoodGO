@@ -261,6 +261,21 @@ function applyLocationEvent(event) {
   const panel = document.querySelector('[data-tracking]');
   if (panel) panel.querySelector('.eta-slot').innerHTML = etaBadge(state.tracking);
   if (activeMap) activeMap.update(state.tracking);
+  refreshRoute(event.orderId);
+}
+
+/** The event carries only the position; the way still to go comes from the API. */
+async function refreshRoute(orderId) {
+  try {
+    const { tracking } = await api(`/customer/orders/${encodeURIComponent(orderId)}/tracking`);
+    const outdated = !activeMap || state.trackingOrderId !== orderId
+      || (tracking.courier?.at || '') < (state.tracking?.courier?.at || '');
+    if (outdated) return;
+    state.tracking = tracking;
+    activeMap.update(tracking);
+  } catch {
+    // The pin has already moved; the line catches up with the next position.
+  }
 }
 
 function wireCancel() {

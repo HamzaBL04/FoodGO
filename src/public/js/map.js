@@ -1,6 +1,6 @@
 // ADR-0009: shared delivery map (MapLibre GL JS v6, self-hosted in /vendor;
 // OpenFreeMap Positron tiles, no API key). Shows the restaurant, destination,
-// live courier pin and the road/straight-line route, plus an ETA badge.
+// live courier pin and the way still to go, plus an ETA badge.
 
 const ROUTE_SOURCE = 'foodgo-route';
 
@@ -12,15 +12,18 @@ function loadMapLibre() {
   return maplibrePromise;
 }
 
+/** The way still to go: along the roads, or a straight guess when none is known. */
+function routePoints({ path, courier, origin, destination }) {
+  if (path?.length >= 2) return path.map(([lat, lng]) => [lng, lat]);
+  return [courier || origin, destination].filter(Boolean).map((p) => [p.lng, p.lat]);
+}
+
 function lineFeature(tracking) {
-  const points = [];
-  if (tracking.origin) points.push([tracking.origin.lng, tracking.origin.lat]);
-  if (tracking.courier) points.push([tracking.courier.lng, tracking.courier.lat]);
-  if (tracking.destination) points.push([tracking.destination.lng, tracking.destination.lat]);
+  const coordinates = routePoints(tracking);
   return {
     type: 'FeatureCollection',
-    features: points.length >= 2
-      ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: points } }]
+    features: coordinates.length >= 2
+      ? [{ type: 'Feature', properties: { road: Boolean(tracking.path) }, geometry: { type: 'LineString', coordinates } }]
       : [],
   };
 }
@@ -144,11 +147,13 @@ export function createDeliveryMap(container, tracking) {
     map.on('load', () => {
       if (!map) return;
       map.addSource(ROUTE_SOURCE, { type: 'geojson', data: lineFeature(current) });
+      const paint = { 'line-color': '#c2410c', 'line-width': 4, 'line-opacity': 0.9 };
+      const layout = { 'line-join': 'round', 'line-cap': 'round' };
+      map.addLayer({ id: 'foodgo-route-road', type: 'line', source: ROUTE_SOURCE, filter: ['get', 'road'], layout, paint });
+      // Dashed: a straight guess, so nobody reads it as a real way through the streets.
       map.addLayer({
-        id: 'foodgo-route-line',
-        type: 'line',
-        source: ROUTE_SOURCE,
-        paint: { 'line-color': '#c2410c', 'line-width': 4, 'line-opacity': 0.9 },
+        id: 'foodgo-route-guess', type: 'line', source: ROUTE_SOURCE, filter: ['!', ['get', 'road']],
+        paint: { ...paint, 'line-dasharray': [1.5, 1.5] },
       });
       styleReady = true;
     });
@@ -159,6 +164,7 @@ export function createDeliveryMap(container, tracking) {
       if (coords.length < 2) return;
       const bounds = new LngLatBounds();
       for (const c of coords) bounds.extend([c.lng, c.lat]);
+      for (const p of routePoints(current)) bounds.extend(p);
       map.fitBounds(bounds, { padding: 55, maxZoom: 15, duration: 600 });
     }
     if (current.origin && current.destination) setTimeout(fit, 120);
@@ -171,6 +177,6 @@ export function createDeliveryMap(container, tracking) {
 export function etaBadge(tracking) {
   if (!tracking?.etaMinutes) return '';
   const label = tracking.live ? 'Live ETA' : 'Estimated ETA';
-  const source = tracking.routeSource === 'osrm' ? 'Road route' : 'Estimated route';
+  const source = tracking.path ? 'Road route' : 'Straight-line guess';
   return `<span class="eta-badge" role="status"><strong>${tracking.etaMinutes} min</strong> ${label}<small> · ${source}</small></span>`;
 }

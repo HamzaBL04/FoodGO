@@ -4,7 +4,7 @@ const { AppError } = require('../domain/errors');
 const { newId } = require('../domain/ids');
 const {
   MAP_CENTER, TILE_STYLE, ATTRIBUTION,
-  assertCoordinates, hasCoordinates, haversineKm, estimateEtaMinutes,
+  assertCoordinates, hasCoordinates,
 } = require('../domain/geo');
 const { EVENTS } = require('./notificationComponent');
 
@@ -70,7 +70,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     const from = courier || origin;
     const routed = from && destination
       ? await routing.route({ lat: from.lat, lng: from.lng }, { lat: destination.lat, lng: destination.lng })
-      : { distanceKm: null, durationMinutes: null, source: 'offline' };
+      : { distanceKm: null, durationMinutes: null, path: null, source: 'offline' };
 
     return {
       orderId: ctx.orderId,
@@ -86,6 +86,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
       distanceKm: routed.distanceKm,
       etaMinutes: routed.durationMinutes,
       routeSource: routed.source,
+      path: routed.path, // [lat, lng] points along the road, null if unknown
     };
   }
 
@@ -128,8 +129,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     pruneOldPings();
 
     const destination = point(ctx.destinationLat, ctx.destinationLng, null);
-    const distanceKm = haversineKm(coords, destination);
-    const etaMinutes = estimateEtaMinutes(distanceKm);
+    const etaMinutes = routing.localEtaMinutes(coords, destination);
     notifications.publish(EVENTS.DELIVERY_LOCATION_UPDATED, {
       orderId: assignment.orderId,
       restaurantId: assignment.restaurantId,
