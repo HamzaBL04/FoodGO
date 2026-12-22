@@ -125,7 +125,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
       accuracyMeters: accuracy,
       recordedAt: at,
     });
-    repos.orders.prunePings(assignmentId, new Date(now.getTime() - PING_RETENTION_HOURS * 3600 * 1000).toISOString());
+    pruneOldPings();
 
     const destination = point(ctx.destinationLat, ctx.destinationLng, null);
     const distanceKm = haversineKm(coords, destination);
@@ -143,7 +143,17 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     return { recorded: true, latitude: coords.lat, longitude: coords.lng, accuracyMeters: accuracy, etaMinutes, at };
   }
 
-  return { getTracking, recordPing };
+  /**
+   * Deletes every ping older than the retention limit (ADR-0009, NFR-03).
+   * server.js also calls this on a timer: a finished delivery sends no more
+   * pings, so without it the courier's last positions would stay forever.
+   */
+  function pruneOldPings() {
+    const limit = new Date(clock.now().getTime() - PING_RETENTION_HOURS * 3600 * 1000);
+    return repos.orders.prunePings(limit.toISOString());
+  }
+
+  return { getTracking, recordPing, pruneOldPings };
 }
 
 module.exports = { createDeliveryTracking, MIN_PING_INTERVAL_MS, PING_RETENTION_HOURS };

@@ -110,7 +110,7 @@ function createOrderRepository(db) {
       VALUES (@pingId, @assignmentId, @deliveryPersonId, @latitude, @longitude, @accuracyMeters, @recordedAt)`),
     latestPing: db.prepare(`SELECT * FROM delivery_location_ping
       WHERE assignment_id = ? ORDER BY recorded_at DESC, rowid DESC LIMIT 1`),
-    prunePings: db.prepare('DELETE FROM delivery_location_ping WHERE assignment_id = ? AND recorded_at < ?'),
+    prunePings: db.prepare('DELETE FROM delivery_location_ping WHERE recorded_at < ?'),
   };
 
   return {
@@ -199,7 +199,8 @@ function createOrderRepository(db) {
     findTrackingContext: (orderId) => mapRow(st.trackingContext.get(orderId)),
     insertPing: (p) => st.insertPing.run({ accuracyMeters: null, ...p }),
     findLatestPing: (assignmentId) => mapRow(st.latestPing.get(assignmentId)),
-    prunePings: (assignmentId, beforeIso) => st.prunePings.run(assignmentId, beforeIso),
+    /** Retention sweep over every delivery, finished ones included (ADR-0009). */
+    prunePings: (beforeIso) => st.prunePings.run(beforeIso).changes,
   };
 }
 

@@ -1,7 +1,7 @@
 -- ADR-0009 (GPS delivery tracking): courier location pings belong to the
 -- delivery assignment, never to the customer record. The CHECK enforces the
 -- Lac 3 / Zone Industrielle Le Kram bounding box (src/domain/geo.js) even if
--- a caller bypasses the component. Old pings are pruned after each delivery
+-- a caller bypasses the component. Pings are deleted once 2 hours old
 -- (NFR-03 privacy).
 CREATE TABLE IF NOT EXISTS delivery_location_ping (
   ping_id            TEXT PRIMARY KEY,

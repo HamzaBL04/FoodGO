@@ -9,6 +9,7 @@ const state = {
   destinationLocation: null, tracking: null, trackingOrderId: null,
 };
 let activeMap = null;
+let mapBox = null; // the element activeMap draws in
 const $ = (s) => document.querySelector(s);
 
 const select = tabs((name) => {
@@ -210,28 +211,40 @@ async function loadOrders(flashId) {
   }
 }
 
+function clearTracking() {
+  if (activeMap) activeMap.destroy();
+  activeMap = null;
+  state.trackingOrderId = null;
+  state.tracking = null;
+}
+
 // ADR-0009: one live map at a time for the order currently out for delivery.
 async function mountOrderTracking() {
   const panel = document.querySelector('[data-tracking]');
   if (!panel) {
-    if (activeMap) activeMap.destroy();
-    activeMap = null;
-    state.trackingOrderId = null;
-    state.tracking = null;
+    clearTracking();
     return;
   }
   const id = panel.dataset.tracking;
-  if (activeMap && state.trackingOrderId === id) return;
+  if (activeMap && state.trackingOrderId === id) {
+    // loadOrders() redrew the cards, so this panel has an empty map box. Put
+    // the box that holds the running map back instead of loading a new map.
+    panel.querySelector('[data-tracking-map]').replaceWith(mapBox);
+    return;
+  }
   if (activeMap) activeMap.destroy();
   activeMap = null;
   state.trackingOrderId = id;
   try {
     const { tracking } = await api(`/customer/orders/${encodeURIComponent(id)}/tracking`);
+    // Redrawn while waiting: the newer call fills the panel that is on screen.
+    if (!panel.isConnected) return;
     if (state.trackingOrderId !== id || state.view !== 'orders') return;
     state.tracking = tracking;
     panel.querySelector('.eta-slot').innerHTML = etaBadge(tracking);
     if (tracking.attribution) panel.querySelector('[data-tracking-attribution]').textContent = tracking.attribution;
-    activeMap = createDeliveryMap(panel.querySelector('[data-tracking-map]'), tracking);
+    mapBox = panel.querySelector('[data-tracking-map]');
+    activeMap = createDeliveryMap(mapBox, tracking);
   } catch {
     panel.querySelector('[data-tracking-map]').innerHTML = '<div class="map-fallback"><strong>Map unavailable</strong></div>';
   }

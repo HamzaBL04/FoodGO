@@ -4,6 +4,7 @@ const { createTestApp, signIn, signInCustomer, DEMO_ACCOUNTS } = require('../hel
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
+const { startPingSweep } = require('../../src/server');
 
 const V1 = '/api/v1';
 const DESTINATION = { latitude: 36.8102, longitude: 10.1905 }; // Lac 3 Tech Hub
@@ -228,4 +229,32 @@ test('ADR-0009 / NFR-12: self-hosted MapLibre assets and CSP allow tiles without
     assert.equal((await request(app).get(asset)).status, 200, asset);
   }
   assert.equal((await request(app).get('/api/openapi.json')).status, 200);
+});
+
+test('ADR-0009 / NFR-03: positions are deleted after 2 hours, also when the delivery is finished', async () => {
+  const { app, seed, ctx, clock, db } = createTestApp();
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM delivery_location_ping').get().n;
+  const { order } = await placeOrder(app, seed);
+  const { courier, assignmentId } = await startDelivery(app, seed, order.orderId);
+  await request(app).post(`${V1}/delivery/assignments/${assignmentId}/location`).set('Authorization', courier).send(PING).expect(200);
+  await request(app).post(`${V1}/delivery/assignments/${assignmentId}/confirm`).set('Authorization', courier).send({ cashCollected: true }).expect(200);
+
+  clock.advanceMinutes(119);
+  assert.equal(ctx.components.tracking.pruneOldPings(), 0);
+  assert.equal(count(), 1, 'kept inside the 2-hour limit');
+  clock.advanceMinutes(2);
+  assert.equal(ctx.components.tracking.pruneOldPings(), 1);
+  assert.equal(count(), 0, 'no position left, although no new ping arrived');
+});
+
+test('ADR-0009: the server sweeps old positions at start-up and on a timer, and survives a failure', async () => {
+  let calls = 0;
+  const errors = [];
+  const tracking = { pruneOldPings: () => { calls += 1; if (calls === 1) throw new Error('db busy'); } };
+  const stop = startPingSweep(tracking, { everyMs: 5, logger: { error: (m) => errors.push(m) } });
+  assert.equal(calls, 1, 'runs at once');
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  stop();
+  assert.ok(calls >= 2, 'runs again on the timer');
+  assert.equal(errors.length, 1);
 });

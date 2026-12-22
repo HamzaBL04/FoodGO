@@ -21,6 +21,10 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 - `scripts/md-to-pdf.js` embeds local images and can join several files into one PDF.
 - Lab 5 design practical session: filled-in handout (.docx), markdown worksheet, SDD Sections 1–2 skeleton, UC-15 forecast sequence diagram (`docs/lab5-design/`).
 
+### Fixed
+- Courier positions are now deleted once they are 2 hours old, as ADR-0009 says, even when the delivery is finished and sends no new position (checked at start-up and every 10 minutes).
+- The customer's live map no longer goes blank when another of their orders is updated.
+
 ### Changed
 - The prep forecast leaves cancelled and rejected orders out of its input, since they were never cooked (failed deliveries still count).
 - Signed-in pages (customer, restaurant, delivery, admin) restyled to match the new sign-in look, without photos: Plus Jakarta Sans everywhere, white sticky top bar, pill-shaped tabs, rounded cards with soft shadows, one orange action colour, a floating cart bar, and short entrance motion that is off under reduced motion. Status chips keep their text labels. Bricolage Grotesque and IBM Plex Sans font files removed (no longer used). No API or behaviour change.
