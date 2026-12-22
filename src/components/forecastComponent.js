@@ -88,6 +88,24 @@ function createForecastComponent({ repos, clock, llm, logger = console }) {
     };
   }
 
+  /**
+   * Expected portions per dish for one given day (Kitchen Day, US-35), numbers
+   * only: no LLM. Unlike buildForecast it never moves to another day; on a day
+   * the restaurant is usually closed it gives no numbers and says why.
+   */
+  function expectedOn(restaurantId, date) {
+    const history = indexHistory(repos.orders.dailyItemQuantities(restaurantId, addDays(date, -HISTORY_DAYS), date));
+    if (history.days.length === 0) return { dishes: new Map(), note: 'There is no order history yet, so there is no forecast.' };
+    if (nextOpenDay(history, date) !== date) {
+      return { dishes: new Map(), note: `No orders on ${WEEKDAYS[new Date(`${date}T12:00:00`).getDay()]}s in the last four weeks, so there is no forecast for today.` };
+    }
+    const dishes = new Map(repos.restaurants.listItems(restaurantId).map((item) => {
+      const { expected, low, high, confidence } = forecastItem(history, item.menuItemId, date);
+      return [item.menuItemId, { expected, low, high, confidence }];
+    }));
+    return { dishes, note: null };
+  }
+
   function templateSummary(f) {
     if (f.historyDays === 0) {
       return 'There is no order history yet, so there is nothing to forecast. The forecast appears after a few days of orders.';
@@ -131,7 +149,7 @@ function createForecastComponent({ repos, clock, llm, logger = console }) {
     return { ...forecast, summary, summarySource, advisory: 'AI-assisted advice. The restaurant decides what to prepare.' };
   }
 
-  return { getForecast, buildForecast, templateSummary, prompt };
+  return { getForecast, buildForecast, expectedOn, templateSummary, prompt };
 }
 
-module.exports = { createForecastComponent };
+module.exports = { createForecastComponent, WEEKDAYS };

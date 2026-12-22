@@ -13,7 +13,7 @@
 | Role | Can do |
 |---|---|
 | **Customer** | Sign in with an SMS code, see only the restaurants that registered them, order before the deadline (cash or e-payment), cancel before the deadline, follow the order live |
-| **Restaurant staff** | Live order board, start preparing, reject with a reason, assign to their own delivery people, AI-assisted prep forecast, menu and availability, in-person customer registration and eligibility, delivery team accounts, deadline and payment settings |
+| **Restaurant staff** | Live order board, start preparing, reject with a reason, assign to their own delivery people, Kitchen Day (portions to cook per dish), AI-assisted prep forecast, menu and availability, in-person customer registration and eligibility, delivery team accounts, deadline and payment settings |
 | **Delivery person** | See only their assigned orders, pickup and destination details, start and confirm delivery, record cash collected, or record a failed delivery with a reason |
 | **Administrator** | Create restaurants, provision staff accounts, monitor orders, failed deliveries and the audit trail |
 
@@ -127,10 +127,12 @@ Node.js 22.14+ · Express 5 · SQLite (better-sqlite3) · zod · helmet · plain
 │   ├── REFACTOR_AND_OPTIMIZATION_REPORT.md
 │   ├── STYLE_GUIDE.md
 │   ├── USER_GUIDE.md
+│   ├── activity1-prompt-engineering/
 │   ├── ai/
 │   ├── api/
 │   ├── architecture.md
 │   ├── decisions/
+│   ├── deployment.md
 │   ├── images/
 │   ├── lab2-srs/
 │   ├── lab3-practical/
@@ -181,6 +183,7 @@ Node.js 22.14+ · Express 5 · SQLite (better-sqlite3) · zod · helmet · plain
 ├── eslint.config.js
 ├── package-lock.json
 ├── package.json
+├── render.yaml
 ```
 <!-- STRUCTURE:END -->
 

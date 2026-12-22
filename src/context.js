@@ -16,6 +16,7 @@ const { createOrderManagement } = require('./components/orderManagement');
 const { createDeliveryManagement } = require('./components/deliveryManagement');
 const { createAnthropicAdapter } = require('./adapters/llmAdapter');
 const { createForecastComponent } = require('./components/forecastComponent');
+const { createKitchenComponent } = require('./components/kitchenComponent');
 
 /**
  * Composition root: wires repositories, adapters and business components.
@@ -38,13 +39,14 @@ function createContext({ db, clock = systemClock(), adapters = {}, config = defa
   const orders = createOrderManagement({ repos, clock, customer, payments, notifications });
   const delivery = createDeliveryManagement({ repos, clock, orders, payments, notifications });
   const forecast = createForecastComponent({ repos, clock, llm, logger });
+  const kitchen = createKitchenComponent({ repos, clock, forecast, logger });
 
   return {
     config,
     clock,
     repos,
     adapters: { sms, payment: paymentAdapter, notification: notificationAdapter, llm },
-    components: { auth, admin, restaurantManagement, customer, notifications, payments, orders, delivery, forecast },
+    components: { auth, admin, restaurantManagement, customer, notifications, payments, orders, delivery, forecast, kitchen },
   };
 }
 
