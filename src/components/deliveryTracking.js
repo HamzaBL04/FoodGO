@@ -59,6 +59,24 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     };
   }
 
+  function stopInfoForOrder(orderId) {
+    const info = repos.orders.findRunStopInfoForOrder(orderId);
+    if (!info) return null;
+    const assignments = repos.orders.listAssignmentsForRun(
+      // run rows are restaurant-scoped; resolve via tracking context
+      repos.orders.findTrackingContext(orderId)?.restaurantId,
+      info.runId,
+    );
+    const stops = new Map();
+    for (const a of assignments) {
+      if (!stops.has(a.stopNumber)) stops.set(a.stopNumber, []);
+      stops.get(a.stopNumber).push(a);
+    }
+    const ordered = [...stops.entries()].sort((a,b)=>a[0]-b[0]);
+    const current = ordered.find(([, bags]) => !bags.every((b) => b.status === 'COMPLETED' || b.status === 'FAILED'));
+    return { number: info.stopNumber, total: info.totalStops, isCurrent: Boolean(current && current[0] === info.stopNumber), runId: info.runId };
+  }
+
   /** The tracking view for one order: endpoints, live courier pin and ETA. */
   async function getTracking(principal, orderId) {
     const ctx = authorize(principal, orderId);
@@ -66,11 +84,18 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     const destinationLabel = principal.role === 'CUSTOMER' && ctx.destinationSource === 'CUSTOMER_DEVICE'
       ? 'Your location' : ctx.organizationName;
     const destination = point(ctx.destinationLat, ctx.destinationLng, destinationLabel);
-    const courier = courierView(ctx);
+    const stop = stopInfoForOrder(orderId);
+    let courier = courierView(ctx);
     const from = courier || origin;
-    const routed = from && destination
+    let routed = from && destination
       ? await routing.route({ lat: from.lat, lng: from.lng }, { lat: destination.lat, lng: destination.lng })
       : { distanceKm: null, durationMinutes: null, path: null, source: 'offline' };
+
+    // ADR-0011 / US-43: a customer sees live position/ETA only when their stop is next/current.
+    if (principal.role === 'CUSTOMER' && stop && !stop.isCurrent) {
+      courier = null;
+      routed = { distanceKm: null, durationMinutes: null, path: null, source: 'offline' };
+    }
 
     return {
       orderId: ctx.orderId,
@@ -87,6 +112,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
       etaMinutes: routed.durationMinutes,
       routeSource: routed.source,
       path: routed.path, // [lat, lng] points along the road, null if unknown
+      stop: stop ? { number: stop.number, total: stop.total, isCurrent: stop.isCurrent } : null,
     };
   }
 
@@ -105,6 +131,10 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     if (!assignment) throw new AppError('AUTH-002', 'This assignment is not yours');
     if (assignment.status !== 'STARTED') {
       throw new AppError('DEL-001', 'Live location can only be shared while on the way');
+    }
+    // ADR-0011: a bag in a run must use the run location route so stop privacy applies.
+    if (assignment.runId) {
+      throw new AppError('DEL-001', 'This order is part of a Noon Run. Share location from the run');
     }
     const coords = assertCoordinates(latitude, longitude);
     const now = clock.now();
@@ -144,6 +174,75 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
   }
 
   /**
+   * ADR-0011: record one courier ping for the current stop of a run.
+   * Only the run's own courier, only after start, only for bags still on the way
+   * at the CURRENT stop. Later stops receive no position.
+   */
+  function recordRunPing(principal, runId, { latitude, longitude, accuracyMeters } = {}) {
+    if (!principal || principal.role !== 'DELIVERY') {
+      throw new AppError('AUTH-002', 'Only the assigned courier can share a location');
+    }
+    const run = repos.orders.findRun(principal.restaurantId, runId);
+    if (!run || run.deliveryPersonId !== principal.subjectId) {
+      throw new AppError('NOT-FOUND', 'Run not found');
+    }
+    if (!run.startedAt) {
+      throw new AppError('DEL-001', 'Live location can only be shared after the run starts');
+    }
+    const coords = assertCoordinates(latitude, longitude);
+    const now = clock.now();
+    const at = now.toISOString();
+    const assignments = repos.orders.listAssignmentsForRun(principal.restaurantId, runId);
+    const stops = new Map();
+    for (const a of assignments) {
+      if (!stops.has(a.stopNumber)) stops.set(a.stopNumber, []);
+      stops.get(a.stopNumber).push(a);
+    }
+    const ordered = [...stops.entries()].sort((a,b)=>a[0]-b[0]);
+    const current = ordered.find(([, bags]) => !bags.every((b) => b.status === 'COMPLETED' || b.status === 'FAILED'));
+    if (!current) return { recorded: false, at };
+    const currentBags = current[1].filter((b) => b.status === 'STARTED');
+    let recorded = false;
+    let lastAt = at;
+    for (const bag of currentBags) {
+      const previous = repos.orders.findLatestPing(bag.assignmentId);
+      if (previous && now.getTime() - new Date(previous.recordedAt).getTime() < MIN_PING_INTERVAL_MS) {
+        lastAt = previous.recordedAt;
+        continue;
+      }
+      const accuracy = typeof accuracyMeters === 'number' && Number.isFinite(accuracyMeters)
+        ? Math.min(5000, Math.max(0, Math.round(accuracyMeters))) : null;
+      repos.orders.insertPing({
+        pingId: newId('ping'),
+        assignmentId: bag.assignmentId,
+        deliveryPersonId: principal.subjectId,
+        latitude: coords.lat,
+        longitude: coords.lng,
+        accuracyMeters: accuracy,
+        recordedAt: at,
+      });
+      recorded = true;
+      const ctx = repos.orders.findTrackingContext(bag.orderId);
+      const destination = point(ctx.destinationLat, ctx.destinationLng, null);
+      const etaMinutes = routing.localEtaMinutes(coords, destination);
+      notifications.publish(EVENTS.DELIVERY_LOCATION_UPDATED, {
+        orderId: bag.orderId,
+        restaurantId: bag.restaurantId,
+        customerId: ctx.customerId,
+        deliveryPersonId: principal.subjectId,
+        latitude: coords.lat,
+        longitude: coords.lng,
+        etaMinutes,
+        at,
+        runId,
+        stopNumber: current[0],
+      });
+    }
+    if (recorded) pruneOldPings();
+    return { recorded, latitude: coords.lat, longitude: coords.lng, at: recorded ? at : lastAt, stopNumber: current[0] };
+  }
+
+  /**
    * Deletes every ping older than the retention limit (ADR-0009, NFR-03).
    * server.js also calls this on a timer: a finished delivery sends no more
    * pings, so without it the courier's last positions would stay forever.
@@ -153,7 +252,7 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     return repos.orders.prunePings(limit.toISOString());
   }
 
-  return { getTracking, recordPing, pruneOldPings };
+  return { getTracking, recordPing, recordRunPing, pruneOldPings };
 }
 
 module.exports = { createDeliveryTracking, MIN_PING_INTERVAL_MS, PING_RETENTION_HOURS };

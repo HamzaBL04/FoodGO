@@ -17,7 +17,7 @@ sequenceDiagram
   rect rgb(232, 240, 250)
     note over DM,DB: T2
     DM->>DB: insert assignment (before dispatch, BR-10)
-    DM->>OM: applyTransition(→ ASSIGNED, guard: assignment exists)
+    DM->>OM: markAssigned(order)  [loads assignment; guard BR-10]
     OM-->>DM: order ASSIGNED
   end
   DM-->>S: order with delivery person
@@ -26,7 +26,7 @@ sequenceDiagram
   D->>DM: listMyAssignments() — scoped query (BR-08)
   DM-->>D: my assignments
   D->>DM: startDelivery(assignmentId)
-  DM->>OM: applyTransition(→ OUT_FOR_DELIVERY, guard: assignment STARTED)
+  DM->>OM: dispatch(order)  [loads assignment; guard BR-10]
   OM-->>DM: order OUT_FOR_DELIVERY
   DM-->>D: assignment STARTED
   DM-)EV: DeliveryStatusChanged
@@ -34,7 +34,7 @@ sequenceDiagram
   D->>DM: confirmDelivery(assignmentId, cashCollected)
   rect rgb(232, 245, 225)
     note over DM,DB: T3
-    DM->>OM: applyTransition(→ DELIVERED, guard: actor is the assignee — BR-11)
+    DM->>OM: markDelivered(order, {actor})  [loads assignment; guard BR-11]
     OM-->>DM: order DELIVERED
     DM->>DB: complete assignment
     DM->>PAY: recordAtDelivery (UC-03)
