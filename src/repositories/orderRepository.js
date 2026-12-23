@@ -46,6 +46,14 @@ function createOrderRepository(db) {
       JOIN restaurant r ON r.restaurant_id = o.restaurant_id WHERE o.order_id = ? AND o.customer_id = ?`),
     ordersForCustomer: db.prepare(`SELECT o.*, r.name AS restaurant_name FROM orders o
       JOIN restaurant r ON r.restaurant_id = o.restaurant_id WHERE o.customer_id = ? ORDER BY o.created_at DESC LIMIT 50`),
+    ordersForCustomerOnDate: db.prepare(`SELECT o.*, r.name AS restaurant_name FROM orders o
+      JOIN restaurant r ON r.restaurant_id = o.restaurant_id
+      WHERE o.customer_id = @customerId AND o.service_date = @serviceDate
+      ORDER BY o.created_at DESC`),
+    lastDeliveredForCustomer: db.prepare(`SELECT o.*, r.name AS restaurant_name FROM orders o
+      JOIN restaurant r ON r.restaurant_id = o.restaurant_id
+      WHERE o.customer_id = @customerId AND o.restaurant_id = @restaurantId AND o.status = 'DELIVERED'
+      ORDER BY o.closed_at DESC, o.created_at DESC LIMIT 1`),
     orderForRestaurant: db.prepare('SELECT * FROM orders WHERE order_id = ? AND restaurant_id = ?'),
     ordersForRestaurant: db.prepare(`${QUEUE_SELECT}
       WHERE o.restaurant_id = @restaurantId AND o.service_date = @serviceDate
@@ -178,6 +186,8 @@ function createOrderRepository(db) {
 
     findForCustomer: (customerId, orderId) => mapRow(st.orderForCustomer.get(orderId, customerId)),
     listForCustomer: (customerId) => mapRows(st.ordersForCustomer.all(customerId)),
+    listForCustomerOnDate: (customerId, serviceDate) => mapRows(st.ordersForCustomerOnDate.all({ customerId, serviceDate })),
+    findLastDeliveredForCustomer: (customerId, restaurantId) => mapRow(st.lastDeliveredForCustomer.get({ customerId, restaurantId })),
     findForRestaurant: (restaurantId, orderId) => {
       requireScope(restaurantId);
       return mapRow(st.orderForRestaurant.get(orderId, restaurantId));

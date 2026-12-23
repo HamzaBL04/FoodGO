@@ -43,7 +43,7 @@ Design sources (read these before designing anything new):
 
 - `src/server.js` — start-up (seeds demo data on first run) · `src/app.js` — Express app · `src/context.js` — composition root (wires everything)
 - `src/api/` — **presentation layer**: `routes/*Routes.js`, `middleware.js` (authenticate, `requireRole`, `requireRestaurantScope`, `validate`), `schemas.js`, `errorHandler.js`
-- `src/components/` — **business logic**, one per spec module: `auth`, `customerComponent`, `restaurantManagement`, `orderManagement`, `deliveryManagement`, `paymentComponent`, `notificationComponent`, `forecastComponent`, `kitchenComponent` (read-only dish totals and bags to pack), `deliveryTracking` (GPS/ETA, ADR-0009), `deliveryRuns` (Noon Run grouping, ADR-0011), `admin`, plus `presenters.js`, `audit.js`
+- `src/components/` — **business logic**, one per spec module: `auth`, `customerComponent`, `restaurantManagement`, `orderManagement`, `deliveryManagement`, `paymentComponent`, `notificationComponent`, `forecastComponent`, `kitchenComponent` (read-only dish totals and bags to pack), `deliveryTracking` (GPS/ETA, ADR-0009), `deliveryRuns` (Noon Run grouping, ADR-0011), `lunchClock` (Lunch Clock moment/usual, ADR-0011), `admin`, plus `presenters.js`, `audit.js`
 - `src/domain/` — pure rules: `orderState.js` (table-driven state machine, a State-pattern variant), `deadline.js`, `money.js`, `forecast.js`, `errors.js`, `ids.js`, `clock.js`
 - `src/repositories/` — **data access**, the only place with SQL; `unitOfWork()` for transactions
 - `src/adapters/` — third-party boundaries: payment (sandbox), SMS/OTP (sandbox), notifications, LLM (Anthropic)

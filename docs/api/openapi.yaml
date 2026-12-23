@@ -376,6 +376,64 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /customer/today:
+    get:
+      tags: [Customer]
+      summary: Lunch Clock (US-44/US-45) - today's moment, orders, restaurants, usual
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Lunch clock state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serverTime, serviceDate, moment, orders, restaurants, usual]
+                properties:
+                  serverTime: { type: string, format: date-time }
+                  serviceDate: { type: string, format: date }
+                  moment:
+                    type: object
+                    required: [code]
+                    properties:
+                      code: { type: string, enum: [ON_THE_WAY, PACKED, PREPARING, ORDERED, DELIVERED, ENDED, ORDERING_OPEN, CLOSED, NO_RESTAURANT] }
+                      orderId: { type: [string, 'null'] }
+                      reasonCode: { type: [string, 'null'] }
+                      reason: { type: [string, 'null'] }
+                      orderingOpen: { type: boolean }
+                      restaurantId: { type: string }
+                  orders:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  restaurants:
+                    type: array
+                    items: { type: object }
+                  usual:
+                    type: [object, 'null']
+                    properties:
+                      restaurant:
+                        type: object
+                        properties:
+                          restaurantId: { type: string }
+                          name: { type: string }
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            menuItemId: { type: string }
+                            name: { type: string }
+                            quantity: { type: integer }
+                            unitPrice: { type: number }
+                            available: { type: boolean }
+                      unavailableItems:
+                        type: array
+                        items: { type: string }
+                      removedItems:
+                        type: array
+                        items: { type: string }
+        '403':
+          description: Forbidden (customer only)
   /customer/restaurants:
     get:
       tags: [Customer]
