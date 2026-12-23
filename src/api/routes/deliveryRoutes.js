@@ -49,6 +49,14 @@ function deliveryRoutes({ components, config }) {
     }
   });
 
+  // ADR-0011 / US-42: Noon Run (courier current run + start).
+  router.get('/runs/current', (req, res) => {
+    res.json({ run: components.deliveryRuns.getCurrentRun(req.principal) });
+  });
+  router.post('/runs/:runId/start', (req, res) => {
+    res.json({ run: components.deliveryRuns.startRun(req.principal, req.params.runId) });
+  });
+
   return router;
 }
 

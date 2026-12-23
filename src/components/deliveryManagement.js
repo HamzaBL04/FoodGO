@@ -36,27 +36,55 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     });
   }
 
+  function assertAssignablePerson(restaurantId, deliveryPersonId) {
+    const person = repos.accounts.findDeliveryPerson(restaurantId, deliveryPersonId);
+    if (!person || person.status !== 'ACTIVE') {
+      throw new AppError('DEL-001', 'This delivery person does not work for your restaurant');
+    }
+    return person;
+  }
+
   /**
-   * UC-02 step 1 / FR-19 — transaction T2: verify the person belongs to the
+   * Shared assignment write (US-33/US-41). MUST be called inside a unitOfWork.
+   * No events published here.
+   */
+  function assignOneInTx({ principal, restaurantId, order, deliveryPersonId, runId = null, stopNumber = null }) {
+    assertAssignablePerson(restaurantId, deliveryPersonId);
+    if (repos.orders.findAssignmentForOrder(order.orderId)) {
+      throw new AppError('DEL-001', `This order is already assigned: ${order.orderId}`);
+    }
+    const assignmentId = newId('asg');
+    repos.orders.insertAssignment({ assignmentId, orderId: order.orderId, deliveryPersonId, restaurantId, assignedAt: nowIso() });
+    if (runId) repos.orders.attachAssignmentToRun({ restaurantId, assignmentId, runId, stopNumber });
+    orders.markAssigned(order);
+    audit(principal, restaurantId, 'DELIVERY_ASSIGNED', assignmentId, { orderId: order.orderId, deliveryPersonId, runId });
+    return assignmentId;
+  }
+
+  /**
+   * Shared start write (US-33/US-42). MUST be called inside a unitOfWork.
+   * No events published here.
+   */
+  function startOneInTx({ principal, assignment, order }) {
+    if (assignment.status !== ASSIGNMENT_STATUS.ASSIGNED) throw new AppError('DEL-001', 'This delivery has already started');
+    repos.orders.updateAssignment({ assignmentId: assignment.assignmentId, restaurantId: assignment.restaurantId, status: ASSIGNMENT_STATUS.STARTED, startedAt: nowIso() });
+    orders.dispatch(order);
+    audit(principal, assignment.restaurantId, 'DELIVERY_STARTED', assignment.assignmentId, { orderId: order.orderId });
+  }
+
+  /**
+   * UC-02 step 1 / FR-19 - transaction T2: verify the person belongs to the
    * order's restaurant (I-8), persist the assignment, then move the order to
    * ASSIGNED. The assignment exists before anything can be dispatched (BR-10).
    */
   function assignOrder(principal, restaurantId, orderId, deliveryPersonId) {
     const order = orders.restaurantOrderOrThrow(restaurantId, orderId);
-    const person = repos.accounts.findDeliveryPerson(restaurantId, deliveryPersonId);
-    if (!person || person.status !== 'ACTIVE') {
-      throw new AppError('DEL-001', 'This delivery person does not work for your restaurant');
-    }
+    assertAssignablePerson(restaurantId, deliveryPersonId);
     if (repos.orders.findAssignmentForOrder(orderId)) {
-      // Re-assignment is not described by the requirements (UNRESOLVED, Q-20).
       throw new AppError('DEL-001', 'This order is already assigned');
     }
-    const assignmentId = newId('asg');
     repos.unitOfWork(() => {
-      repos.orders.insertAssignment({ assignmentId, orderId, deliveryPersonId, restaurantId, assignedAt: nowIso() });
-      // US-33: orderManagement loads the assignment itself (BR-10 guard).
-      orders.markAssigned(order);
-      audit(principal, restaurantId, 'DELIVERY_ASSIGNED', assignmentId, { orderId, deliveryPersonId });
+      assignOneInTx({ principal, restaurantId, order, deliveryPersonId });
     });
     const assignment = repos.orders.findAssignmentForOrder(orderId);
     publish(EVENTS.DELIVERY_ASSIGNED, order, assignment, { status: ORDER_STATUS.ASSIGNED });
@@ -125,13 +153,11 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
   /** UC-02 / FR-22: the assignee starts the delivery; the order is dispatched. */
   function startDelivery(principal, assignmentId) {
     const a = ownAssignmentOrThrow(principal, assignmentId);
+    if (a.runId) throw new AppError('DEL-001', 'This order is part of a Noon Run. Start the run instead');
     if (a.status !== ASSIGNMENT_STATUS.ASSIGNED) throw new AppError('DEL-001', 'This delivery has already started');
     const order = orderForAssignment(a);
     repos.unitOfWork(() => {
-      repos.orders.updateAssignment({ assignmentId, restaurantId: a.restaurantId, status: ASSIGNMENT_STATUS.STARTED, startedAt: nowIso() });
-      // US-33: loads assignment itself; BR-10 requires it to be STARTED.
-      orders.dispatch(order);
-      audit(principal, a.restaurantId, 'DELIVERY_STARTED', assignmentId);
+      startOneInTx({ principal, assignment: a, order });
     });
     publish(EVENTS.DELIVERY_STATUS_CHANGED, order, a, { status: ORDER_STATUS.OUT_FOR_DELIVERY });
     publish(EVENTS.ORDER_STATUS_CHANGED, order, a, { status: ORDER_STATUS.OUT_FOR_DELIVERY });
@@ -183,7 +209,7 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     return getAssignmentDetail(principal, assignmentId);
   }
 
-  return { assignOrder, listMyAssignments, getAssignmentDetail, startDelivery, confirmDelivery, failDelivery, ASSIGNMENT_STATUS };
+  return { assignOrder, listMyAssignments, getAssignmentDetail, startDelivery, confirmDelivery, failDelivery, assignOneInTx, startOneInTx, publish, ownAssignmentOrThrow, orderForAssignment, ASSIGNMENT_STATUS };
 }
 
 module.exports = { createDeliveryManagement, ASSIGNMENT_STATUS };

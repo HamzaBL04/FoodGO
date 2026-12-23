@@ -98,6 +98,41 @@ function createOrderRepository(db) {
         started_at = COALESCE(@startedAt, started_at), completed_at = COALESCE(@completedAt, completed_at)
       WHERE assignment_id = @assignmentId AND restaurant_id = @restaurantId`),
 
+    // ADR-0011: Noon Runs group existing delivery assignments.
+    insertRun: db.prepare(`INSERT INTO delivery_run (run_id, restaurant_id, delivery_person_id, service_date, created_at)
+      VALUES (@runId, @restaurantId, @deliveryPersonId, @serviceDate, @createdAt)`),
+    findRun: db.prepare(`SELECT r.*, d.full_name AS delivery_person_name
+      FROM delivery_run r JOIN delivery_person d ON d.delivery_person_id = r.delivery_person_id
+      WHERE r.run_id = ? AND r.restaurant_id = ?`),
+    listRunsForRestaurant: db.prepare(`SELECT r.*, d.full_name AS delivery_person_name
+      FROM delivery_run r JOIN delivery_person d ON d.delivery_person_id = r.delivery_person_id
+      WHERE r.restaurant_id = ? AND r.service_date = ?
+      ORDER BY r.created_at DESC`),
+    listAssignmentsForRun: db.prepare(`SELECT a.*, o.status AS order_status, o.bag_number, o.total_millimes, o.payment_method, o.payment_status,
+        o.customer_id, c.full_name AS customer_name, org.organization_id, org.name AS organization_name,
+        org.service_zone AS organization_zone, org.latitude AS organization_lat, org.longitude AS organization_lng
+      FROM delivery_assignment a
+      JOIN orders o ON o.order_id = a.order_id
+      JOIN customer c ON c.customer_id = o.customer_id
+      JOIN organization org ON org.organization_id = c.organization_id
+      WHERE a.run_id = ? AND a.restaurant_id = ?
+      ORDER BY a.stop_number, a.assigned_at`),
+    findCurrentRunForPerson: db.prepare(`SELECT r.*, d.full_name AS delivery_person_name
+      FROM delivery_run r JOIN delivery_person d ON d.delivery_person_id = r.delivery_person_id
+      WHERE r.delivery_person_id = ? AND r.restaurant_id = ?
+        AND EXISTS (
+          SELECT 1 FROM delivery_assignment a
+          WHERE a.run_id = r.run_id AND a.restaurant_id = r.restaurant_id
+            AND a.status NOT IN ('COMPLETED', 'FAILED')
+        )
+      ORDER BY r.created_at DESC LIMIT 1`),
+    setRunStarted: db.prepare('UPDATE delivery_run SET started_at = ? WHERE run_id = ? AND restaurant_id = ? AND started_at IS NULL'),
+    attachAssignmentToRun: db.prepare('UPDATE delivery_assignment SET run_id = @runId, stop_number = @stopNumber WHERE assignment_id = @assignmentId AND restaurant_id = @restaurantId'),
+    updateRunCourier: db.prepare('UPDATE delivery_run SET delivery_person_id = @deliveryPersonId WHERE run_id = @runId AND restaurant_id = @restaurantId'),
+    updateAssignmentsCourierForRun: db.prepare('UPDATE delivery_assignment SET delivery_person_id = @deliveryPersonId WHERE run_id = @runId AND restaurant_id = @restaurantId'),
+    orderIdsByRunStop: db.prepare(`SELECT a.order_id FROM delivery_assignment a
+      WHERE a.run_id = ? AND a.restaurant_id = ? AND a.stop_number = ?`),
+
     // ADR-0009: live tracking. No ping history is ever returned to a client;
     // only the latest ping is read, and old rows are pruned.
     trackingContext: db.prepare(`SELECT o.order_id, o.customer_id, o.restaurant_id, o.status AS order_status,
@@ -212,6 +247,44 @@ function createOrderRepository(db) {
     findLatestPing: (assignmentId) => mapRow(st.latestPing.get(assignmentId)),
     /** Retention sweep over every delivery, finished ones included (ADR-0009). */
     prunePings: (beforeIso) => st.prunePings.run(beforeIso).changes,
+
+    // --- ADR-0011 Noon Runs ---
+    insertRun: (r) => {
+      requireScope(r.restaurantId);
+      return st.insertRun.run(r);
+    },
+    findRun: (restaurantId, runId) => {
+      requireScope(restaurantId);
+      return mapRow(st.findRun.get(runId, restaurantId));
+    },
+    listRunsForRestaurant: (restaurantId, serviceDate) => {
+      requireScope(restaurantId);
+      return mapRows(st.listRunsForRestaurant.all(restaurantId, serviceDate));
+    },
+    listAssignmentsForRun: (restaurantId, runId) => {
+      requireScope(restaurantId);
+      return mapRows(st.listAssignmentsForRun.all(runId, restaurantId));
+    },
+    findCurrentRunForPerson: (restaurantId, deliveryPersonId) => {
+      requireScope(restaurantId);
+      return mapRow(st.findCurrentRunForPerson.get(deliveryPersonId, restaurantId));
+    },
+    setRunStarted: (restaurantId, runId, startedAt) => {
+      requireScope(restaurantId);
+      return st.setRunStarted.run(startedAt, runId, restaurantId);
+    },
+    attachAssignmentToRun: ({ restaurantId, assignmentId, runId, stopNumber }) => {
+      requireScope(restaurantId);
+      return st.attachAssignmentToRun.run({ restaurantId, assignmentId, runId, stopNumber });
+    },
+    updateRunCourier: ({ restaurantId, runId, deliveryPersonId }) => {
+      requireScope(restaurantId);
+      return st.updateRunCourier.run({ restaurantId, runId, deliveryPersonId });
+    },
+    updateAssignmentsCourierForRun: ({ restaurantId, runId, deliveryPersonId }) => {
+      requireScope(restaurantId);
+      return st.updateAssignmentsCourierForRun.run({ restaurantId, runId, deliveryPersonId });
+    },
   };
 }
 
