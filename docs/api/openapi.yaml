@@ -773,6 +773,45 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /restaurants/{restaurantId}/orders/start-all:
+    post:
+      tags: [Restaurant, Orders]
+      operationId: startAllPreparation
+      summary: Start all of today's waiting orders
+      description: Moves every SUBMITTED order of today to IN_PREPARATION in one transaction and gives each a bag number (US-39, ADR-0010). Allowed only after the restaurant's deadline and after each waiting order's own deadline. Repeating it is harmless. STAFF of this restaurant only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantIdPath'
+      responses:
+        '200':
+          description: How many orders were started; 0 when none was waiting.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [started]
+                properties:
+                  started:
+                    type: integer
+                    minimum: 0
+              example: { started: 12 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRestaurant'
+        '409':
+          description: DEL-001 — customers can still cancel; nothing was started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: { code: DEL-001, message: 'All orders can be started together only after the deadline, because customers can still cancel until then' }
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /restaurants/{restaurantId}/orders/{orderId}/start-preparation:
     post:
       tags: [Restaurant, Orders]
@@ -1557,6 +1596,50 @@ paths:
                       ordered: 5
                       forecast: { expected: 6, low: 4, high: 8, confidence: high }
                   forecastNote: null
+                  startAll: { waiting: 2, allowed: false, from: '2026-11-02T22:30:00.000Z', minutesLeft: 830 }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ForbiddenRestaurant'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /restaurants/{restaurantId}/kitchen/bags:
+    get:
+      tags: [Restaurant]
+      operationId: getKitchenBags
+      summary: Bags to pack, by workplace
+      description: Today's bags still in the restaurant (IN_PREPARATION or ASSIGNED), with exactly what a label may show - no phone number and no full name (US-40, BR-15, ADR-0010). STAFF of this restaurant only.
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RestaurantIdPath'
+      responses:
+        '200':
+          description: The bags, workplaces in alphabetical order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [packing]
+                properties:
+                  packing:
+                    $ref: '#/components/schemas/Packing'
+              example:
+                packing:
+                  serviceDate: '2026-11-02'
+                  waiting: 0
+                  workplaces:
+                    - organizationId: org_9XKQ2M7TPB4H
+                      name: Lac 3 Tech Hub
+                      zone: Lac 3 / Zone Industrielle Le Kram
+                      bags:
+                        - orderId: FG-7K2P9Q
+                          bagNumber: 7
+                          customerName: Omar T.
+                          items: [{ name: Couscous au poulet, quantity: 2 }]
+                          cashToCollect: 29
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1751,6 +1834,75 @@ paths:
           $ref: '#/components/responses/InternalError'
 
   # ---------------------------------------------------------------- Delivery
+  /restaurants/{restaurantId}/delivery-runs:
+    post:
+      tags: [Staff]
+      summary: Create a Noon Run (US-41, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: restaurantId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryPersonId, orderIds]
+              properties:
+                deliveryPersonId: { type: string }
+                orderIds: { type: array, minItems: 1, maxItems: 200, items: { type: string } }
+      responses:
+        '201': { description: Run created }
+        '400': { description: Validation error }
+        '403': { description: Forbidden }
+        '404': { description: Not found }
+        '409': { description: Business conflict (DEL-001) }
+    get:
+      tags: [Staff]
+      summary: List today's Noon Runs (US-41, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: restaurantId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Runs list }
+  /restaurants/{restaurantId}/delivery-runs/{runId}/courier:
+    post:
+      tags: [Staff]
+      summary: Reassign Noon Run courier before start (US-41, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: restaurantId, in: path, required: true, schema: { type: string } }
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deliveryPersonId]
+              properties:
+                deliveryPersonId: { type: string }
+      responses:
+        '200': { description: Run updated }
+        '409': { description: Run already started or courier conflict }
+  /delivery/runs/current:
+    get:
+      tags: [Delivery]
+      summary: Get current courier Noon Run (US-42, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Current unfinished run or null }
+  /delivery/runs/{runId}/start:
+    post:
+      tags: [Delivery]
+      summary: Start a Noon Run (US-42, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Run started }
+        '404': { description: Not found }
+        '409': { description: Already started / invalid state }
   /delivery/assignments:
     get:
       tags: [Delivery]
@@ -1778,6 +1930,7 @@ paths:
                 assignments:
                   - assignmentId: asg_T4KQ9MX2RH7P
                     orderId: FG-7K2P9Q
+                    bagNumber: 7
                     status: ASSIGNED
                     orderStatus: ASSIGNED
                     orderStatusLabel: Delivery person assigned
@@ -3378,8 +3531,10 @@ components:
       allOf:
         - $ref: '#/components/schemas/Order'
         - type: object
-          required: [customer, allowedNext]
+          required: [customer, bagNumber, allowedNext]
           properties:
+            bagNumber:
+              $ref: '#/components/schemas/BagNumber'
             customer:
               type: object
               required: [customerId, fullName, phoneNumber, organizationName, organizationZone, eligible]
@@ -3476,12 +3631,14 @@ components:
     Assignment:
       type: object
       description: One row of a delivery person's assignment list.
-      required: [assignmentId, orderId, status, orderStatus, orderStatusLabel, customerName, destination, destinationZone, total, paymentMethod, paymentStatus, assignedAt, completedAt]
+      required: [assignmentId, orderId, bagNumber, status, orderStatus, orderStatusLabel, customerName, destination, destinationZone, total, paymentMethod, paymentStatus, assignedAt, completedAt]
       properties:
         assignmentId:
           type: string
         orderId:
           type: string
+        bagNumber:
+          $ref: '#/components/schemas/BagNumber'
         status:
           $ref: '#/components/schemas/AssignmentStatus'
         orderStatus:
@@ -3529,8 +3686,10 @@ components:
           nullable: true
         order:
           type: object
-          required: [orderId, status, statusLabel, items, total, closure]
+          required: [orderId, bagNumber, status, statusLabel, items, total, closure]
           properties:
+            bagNumber:
+              $ref: '#/components/schemas/BagNumber'
             closure:
               nullable: true
               allOf:
@@ -3755,10 +3914,66 @@ components:
           type: string
           example: AI-assisted advice. The restaurant decides what to prepare.
 
+    Packing:
+      type: object
+      required: [serviceDate, waiting, workplaces]
+      properties:
+        serviceDate:
+          $ref: '#/components/schemas/ServiceDate'
+        waiting:
+          type: integer
+          minimum: 0
+          description: Orders of today not started yet, so without a bag number.
+        workplaces:
+          type: array
+          items:
+            type: object
+            required: [organizationId, name, zone, bags]
+            properties:
+              organizationId:
+                type: string
+              name:
+                type: string
+              zone:
+                $ref: '#/components/schemas/ZoneLabel'
+              bags:
+                type: array
+                items:
+                  type: object
+                  required: [orderId, bagNumber, customerName, items, cashToCollect]
+                  properties:
+                    orderId:
+                      type: string
+                    bagNumber:
+                      $ref: '#/components/schemas/BagNumber'
+                    customerName:
+                      type: string
+                      description: First name and one initial only.
+                    items:
+                      type: array
+                      items:
+                        type: object
+                        required: [name, quantity]
+                        properties:
+                          name:
+                            type: string
+                          quantity:
+                            type: integer
+                    cashToCollect:
+                      type: number
+                      minimum: 0
+                      description: TND; 0 when the order is already paid.
+
+    BagNumber:
+      type: integer
+      minimum: 1
+      nullable: true
+      description: Per restaurant and day, never reused; null until the kitchen starts the order (ADR-0010).
+
     KitchenDay:
       type: object
       description: Today's cooking totals (US-35). Contains no customer data.
-      required: [serviceDate, weekday, orderingDeadline, orderingOpen, minutesLeft, suggestedView, totals, dishes, forecastNote]
+      required: [serviceDate, weekday, orderingDeadline, orderingOpen, minutesLeft, suggestedView, totals, dishes, forecastNote, startAll]
       properties:
         serviceDate:
           $ref: '#/components/schemas/ServiceDate'
@@ -3827,6 +4042,21 @@ components:
           type: string
           nullable: true
           description: Why there is no forecast, when there is none.
+        startAll:
+          type: object
+          description: Whether all waiting orders can be started together now (ADR-0010).
+          required: [waiting, allowed, from, minutesLeft]
+          properties:
+            waiting:
+              type: integer
+              minimum: 0
+            allowed:
+              type: boolean
+            from:
+              $ref: '#/components/schemas/Timestamp'
+            minutesLeft:
+              type: integer
+              minimum: 0
 
     # ------------------------------------------------------------ admin
     AuditEvent:
@@ -4093,6 +4323,7 @@ components:
               organizationName: Lac 3 Tech Hub
               organizationZone: Lac 3 / Zone Industrielle Le Kram
               eligible: true
+            bagNumber: null
             allowedNext: [IN_PREPARATION, ASSIGNED]
 
     RestaurantOrderInPreparationBody:
@@ -4124,6 +4355,7 @@ components:
             organizationName: Lac 3 Tech Hub
             organizationZone: Lac 3 / Zone Industrielle Le Kram
             eligible: true
+          bagNumber: 7
           allowedNext: [ASSIGNED]
 
     RestaurantOrderAssignedBody:
@@ -4161,6 +4393,7 @@ components:
             organizationName: Lac 3 Tech Hub
             organizationZone: Lac 3 / Zone Industrielle Le Kram
             eligible: true
+          bagNumber: 7
           allowedNext: [OUT_FOR_DELIVERY]
 
     AssignmentAssignedBody:
@@ -4174,6 +4407,7 @@ components:
           completedAt: null
           order:
             orderId: FG-7K2P9Q
+            bagNumber: 7
             status: ASSIGNED
             statusLabel: Delivery person assigned
             items:
@@ -4206,6 +4440,7 @@ components:
           completedAt: null
           order:
             orderId: FG-7K2P9Q
+            bagNumber: 7
             status: OUT_FOR_DELIVERY
             statusLabel: On the way
             items:
@@ -4238,6 +4473,7 @@ components:
           completedAt: '2026-11-02T11:42:05.390Z'
           order:
             orderId: FG-7K2P9Q
+            bagNumber: 7
             status: DELIVERED
             statusLabel: Delivered
             items:

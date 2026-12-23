@@ -98,6 +98,16 @@ const schemas = {
     reasonCode: z.string().min(2).max(40),
     note: z.string().trim().max(200).optional(),
   }),
+
+  // ADR-0011: Noon Run create / reassign.
+  createDeliveryRun: z.object({
+    deliveryPersonId: z.string().min(3),
+    orderIds: z.array(z.string().min(3)).min(1).max(200)
+      .refine((ids) => new Set(ids).size === ids.length, 'orderIds must not contain duplicates'),
+  }),
+  changeRunCourier: z.object({
+    deliveryPersonId: z.string().min(3),
+  }),
 };
 
 module.exports = { schemas };
