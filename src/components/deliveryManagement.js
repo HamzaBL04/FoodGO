@@ -127,6 +127,8 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
       assignmentId: a.assignmentId,
       orderId: a.orderId,
       bagNumber: a.bagNumber,
+      runId: a.runId || null,
+      stopNumber: a.stopNumber || null,
       status: a.status,
       orderStatus: a.orderStatus,
       orderStatusLabel: labelOf(a.orderStatus),

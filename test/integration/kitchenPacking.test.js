@@ -155,7 +155,7 @@ test('US-40 / BR-15, ADR-0010: a label shows first name and initial, workplace, 
   const packing = await t.packing();
   const bags = packing.workplaces.flatMap((w) => w.bags);
   assert.deepEqual(bags.map((b) => b.bagNumber), [1, 2, 3], 'bags of one workplace have neighbouring numbers');
-  assert.deepEqual(Object.keys(bags[0]).sort(), ['bagNumber', 'cashToCollect', 'customerName', 'items', 'orderId']);
+  assert.deepEqual(Object.keys(bags[0]).sort(), ['assignable', 'bagNumber', 'cashToCollect', 'customerName', 'items', 'orderId', 'status']);
   assert.ok(bags.every((b) => /^\S+ \p{Lu}\.$/u.test(b.customerName)));
   const omar = bags.filter((b) => b.customerName.startsWith('Omar'));
   assert.equal(omar.filter((b) => b.cashToCollect === 0).length, 1, 'the paid order has nothing to collect');

@@ -85,6 +85,8 @@ function createKitchenComponent({ repos, clock, forecast, orders, logger = conso
         orderId: o.orderId,
         bagNumber: o.bagNumber,
         customerName: labelName(o.customerName),
+        status: o.status,
+        assignable: o.status === ORDER_STATUS.IN_PREPARATION,
         items: (items.get(o.orderId) || []).map((i) => ({ name: i.nameSnapshot, quantity: i.quantity })),
         cashToCollect: amountToCollect(o),
       });
