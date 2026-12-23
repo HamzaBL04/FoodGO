@@ -15,11 +15,18 @@
   </header>
   <main class="page narrow">
     <nav class="tabs" role="tablist">
+      <button data-tab="today" role="tab">Today</button>
       <button data-tab="restaurants" role="tab">Restaurants</button>
       <button data-tab="orders" role="tab">My orders</button>
     </nav>
 
-    <section data-view="restaurants">
+    <section data-view="today">
+      <p id="today-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+      <div id="today-card"></div>
+      <div id="today-more"></div>
+    </section>
+
+    <section data-view="restaurants" hidden>
       <div id="restaurant-list"></div>
     </section>
 

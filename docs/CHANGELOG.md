@@ -5,6 +5,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 ## [Unreleased]
 
 ### Added
+- Lunch Clock customer screen (ADR-0011, US-44/US-45): Today tab shows server-driven lunch moment, one primary action, usual fill-cart flow (with replace confirmation and left-out items), refresh on live events/visibility/reconnect/deadline.
 - Lunch Clock server/API (ADR-0011, US-44/US-45): `GET /api/v1/customer/today` returns server time/service date, lunch moment, today's own orders, restaurants, and usual-order suggestion (no auto-order). Pure `lunchMoment` domain rule + integration tests.
 - Noon Run map (ADR-0011, US-42/US-43): courier run tracking endpoint + map shows restaurant, numbered stop pins, courier position, and route to current stop; customer sees "stop X of Y / on the way" before current stop and "You are the next stop" with live map/ETA when current.
 - Noon Run staff/courier screens (ADR-0011, US-41/US-42): Kitchen Day Pack view can build a run (select workplaces, order stops with Up/Down, choose courier, confirm summary), list today's runs, and change courier before start. Delivery page shows current run (stops/bags/cash), starts run, confirms/fails bags, and keeps run location sharing active.

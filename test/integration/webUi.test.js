@@ -81,3 +81,14 @@ test('signed-in pages share the sign-in font, and every font the CSS loads is se
     }
   }
 });
+
+
+test('US-44: customer page loads with Today as the first Lunch Clock tab', async () => {
+  const { app } = createTestApp();
+  const html = (await request(app).get('/customer')).text;
+  assert.match(html, /data-tab="today"[^>]*>Today<\/button>/);
+  assert.match(html, /id="today-card"/);
+  assert.match(html, /id="today-live"[^>]*aria-live="polite"/);
+  // Today appears before Restaurants
+  assert.ok(html.indexOf('data-tab="today"') < html.indexOf('data-tab="restaurants"'));
+});

@@ -4,7 +4,12 @@ FoodGO lets you order lunch in the morning from restaurants that registered you,
 
 Open the app (for the local demo: http://localhost:3000). Customers sign in on the main page. Restaurant staff, delivery people and administrators use **Partner sign in** (the link at the bottom of the main page, or `/staff`); there is no role to choose, FoodGO opens the right workspace for the account.
 
-## Customers
+## Customer
+
+### Lunch Clock (Today)
+- Open **Today** to see the current lunch moment (ordering open, ordered, preparing, packed, on the way, delivered, closed).
+- When ordering is open, you can use **Your usual** to fill your cart (you still review and place the order). Unavailable/removed items are left out and shown.
+- The page refreshes from the server on live updates, when you return to the tab, when connection returns, and when the deadline passes.s
 
 **Before you start:** a restaurant must register you in person (bring an ID). They record your name, phone number and workplace. FoodGO only delivers to workplaces in **Lac 3 / Zone Industrielle Le Kram**.
 
