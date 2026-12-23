@@ -22,6 +22,10 @@ The course project must run with **no paid API key, no sign-up and no credit car
 | Security headers | Helmet CSP adds only `https://tiles.openfreemap.org` to `img-src` and `connect-src`, plus `worker-src 'self' blob:` for MapLibre's local worker. No `unsafe-inline` scripts, no remote JS. |
 | Degradation | If WebGL or tile loading fails, the map box shows a text fallback with the ETA; all status notifications keep working. If a restaurant or order has no coordinates, `mapAvailable: false` and no map is shown. |
 
+## Noon Run note (ADR-0011)
+
+For Noon Runs (ADR-0011), live location is shared per run but exposed only for the current stop; later-stop customers do not receive courier position/ETA. See `docs/decisions/0011-noon-run-and-lunch-clock.md`.
+
 ## Still open
 
 - Mohamed's confirmation of the rules above.

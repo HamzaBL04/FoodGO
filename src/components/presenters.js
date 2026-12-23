@@ -35,4 +35,18 @@ function restaurantSettingsView(r) {
   };
 }
 
-module.exports = { menuItemView, paymentMethodsFor, restaurantSettingsView };
+/** Cash the courier must collect, in TND: 0 when the order is already paid (FR-26, FR-28). */
+function amountToCollect(order) {
+  return order.paymentMethod === 'CASH_ON_DELIVERY' && order.paymentStatus !== 'PAID' ? fromMillimes(order.totalMillimes) : 0;
+}
+
+/**
+ * ADR-0010: the name printed on a bag label, "Omar B.". First name and one
+ * initial only, because anyone in the building can read the label (BR-15).
+ */
+function labelName(fullName) {
+  const [first, second] = fullName.trim().split(/\s+/);
+  return second ? `${first} ${[...second][0].toUpperCase()}.` : first;
+}
+
+module.exports = { amountToCollect, labelName, menuItemView, paymentMethodsFor, restaurantSettingsView };

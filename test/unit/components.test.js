@@ -8,6 +8,7 @@ const { createCustomerComponent } = require('../../src/components/customerCompon
 const { createPaymentComponent } = require('../../src/components/paymentComponent');
 const { createDeliveryManagement } = require('../../src/components/deliveryManagement');
 const { createRestaurantManagement } = require('../../src/components/restaurantManagement');
+const { createOrderManagement } = require('../../src/components/orderManagement');
 const { menuItemView, paymentMethodsFor, restaurantSettingsView } = require('../../src/components/presenters');
 const { fixedClock } = require('../../src/domain/clock');
 const { sha256 } = require('../../src/domain/ids');
@@ -160,6 +161,38 @@ test('presenters (unit): never expose internal flags; money converted to TND', (
   assert.deepEqual(v.paymentMethods, ['CASH_ON_DELIVERY', 'E_PAYMENT']);
 });
 
+
+
+test('US-33 / BR-10 (unit): dispatch refuses when the loaded assignment is not STARTED', () => {
+  const repos = {
+    orders: {
+      findAssignmentForOrder: () => ({ assignmentId: 'a1', status: 'ASSIGNED', deliveryPersonId: 'd1' }),
+      updateStatus() { throw new Error('must not update'); },
+      giveBagNumber() { throw new Error('must not assign bag'); },
+    },
+  };
+  const orders = createOrderManagement({ repos, clock, customer: {}, payments: {}, notifications: { publish() {} } });
+  assert.throws(
+    () => orders.dispatch({ orderId: 'o1', restaurantId: 'r1', status: 'ASSIGNED' }),
+    (e) => e.code === 'DEL-001' && /BR-10/.test(e.message),
+  );
+});
+
+test('US-33 / BR-11 (unit): markDelivered refuses a courier who is not the assignee', () => {
+  const repos = {
+    orders: {
+      findAssignmentForOrder: () => ({ assignmentId: 'a1', status: 'STARTED', deliveryPersonId: 'd1' }),
+      updateStatus() { throw new Error('must not update'); },
+      giveBagNumber() { throw new Error('must not assign bag'); },
+    },
+  };
+  const orders = createOrderManagement({ repos, clock, customer: {}, payments: {}, notifications: { publish() {} } });
+  const wrongCourier = { role: 'DELIVERY', subjectId: 'someone-else' };
+  assert.throws(
+    () => orders.markDelivered({ orderId: 'o1', restaurantId: 'r1', status: 'OUT_FOR_DELIVERY' }, { actor: wrongCourier }),
+    (e) => e.code === 'DEL-001' && /BR-11/.test(e.message),
+  );
+});
 test('config: demo mode defaults to off in production', () => {
   const { execFileSync } = require('node:child_process');
   const read = (env) => execFileSync(process.execPath, ['-e', "process.stdout.write(String(require('./src/config').demoMode))"], { env: { ...process.env, FOODGO_DEMO_MODE: '', ...env }, cwd: require('node:path').join(__dirname, '..', '..') }).toString();

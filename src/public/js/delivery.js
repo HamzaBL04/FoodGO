@@ -1,4 +1,4 @@
-import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, statusChip, closureNote, reasonOptions, FAILED_DELIVERY_REASONS } from './api.js';
+import { api, bagLabel, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, statusChip, closureNote, reasonOptions, FAILED_DELIVERY_REASONS } from './api.js';
 import { createDeliveryMap, etaBadge } from './map.js';
 
 const session = await requireSession('DELIVERY');
@@ -17,7 +17,7 @@ async function loadJobs() {
     const active = assignments.filter((a) => !finished(a));
     const done = assignments.filter(finished).slice(0, 5);
     const card = (a) => `<button class="job ${finished(a) ? 'done' : ''}" data-id="${esc(a.assignmentId)}">
-        <div style="display:flex;justify-content:space-between;gap:1rem"><span class="order-id">${esc(a.orderId)}</span>${statusChip(a.orderStatus)}</div>
+        <div style="display:flex;justify-content:space-between;gap:1rem"><span class="order-id">${a.bagNumber ? `${bagLabel(a.bagNumber)} · ` : ''}${esc(a.orderId)}</span>${statusChip(a.orderStatus)}</div>
         <div><strong>${esc(a.customerName)}</strong>, ${esc(a.destination)}${a.destinationZone ? ` · ${esc(a.destinationZone)}` : ''}</div>
         <div class="muted">${a.status === 'FAILED' ? 'Could not deliver' : a.paymentMethod === 'CASH_ON_DELIVERY' && a.paymentStatus !== 'PAID' ? `Collect ${tnd(a.total)} in cash` : 'Already paid'}</div>
       </button>`;
@@ -155,6 +155,7 @@ async function openJob(id) {
         <dt>Pick up at</dt><dd>${esc(a.pickup.restaurantName)}</dd><span class="muted">${esc([a.pickup.address, a.pickup.zone].filter(Boolean).join(' · '))}</span>
         <dt>Deliver to</dt><dd>${esc(a.customer.fullName)}</dd><span class="muted">${esc([a.customer.destination, a.customer.destinationZone].filter(Boolean).join(' · '))}</span>
         <dt>Phone</dt><dd><a href="tel:${esc(a.customer.phoneNumber)}">${esc(a.customer.phoneNumber)}</a></dd>
+        ${a.order.bagNumber ? `<dt>Label on the bag</dt><dd>${bagLabel(a.order.bagNumber)}</dd>` : ''}
         <dt>In the bag</dt><dd style="font-size:1rem">${a.order.items.map((i) => `${i.quantity} × ${esc(i.name)}`).join('<br>')}</dd>
       </dl>
       <div class="tracking-panel">
