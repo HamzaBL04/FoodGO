@@ -252,7 +252,62 @@ function createDeliveryTracking({ repos, clock, notifications, routing }) {
     return repos.orders.prunePings(limit.toISOString());
   }
 
-  return { getTracking, recordPing, recordRunPing, pruneOldPings };
+  async function getRunTracking(principal, runId) {
+    if (!principal || principal.role !== 'DELIVERY') throw new AppError('AUTH-002', 'Not allowed');
+    const run = repos.orders.findRun(principal.restaurantId, runId);
+    if (!run || run.deliveryPersonId !== principal.subjectId) throw new AppError('NOT-FOUND', 'Run not found');
+    const assignments = repos.orders.listAssignmentsForRun(principal.restaurantId, runId);
+    if (!assignments.length) throw new AppError('NOT-FOUND', 'Run not found');
+    const ctx = repos.orders.findTrackingContext(assignments[0].orderId);
+    const origin = point(ctx.restaurantLat, ctx.restaurantLng, ctx.restaurantName);
+    const stopsMap = new Map();
+    for (const a of assignments) {
+      if (!stopsMap.has(a.stopNumber)) stopsMap.set(a.stopNumber, []);
+      stopsMap.get(a.stopNumber).push(a);
+    }
+    const ordered = [...stopsMap.entries()].sort((a,b)=>a[0]-b[0]);
+    const current = ordered.find(([, bags]) => !bags.every((b)=>b.status==='COMPLETED'||b.status==='FAILED'));
+    const currentStopNumber = current ? current[0] : null;
+    const stops = ordered.map(([number, bags]) => ({
+      number,
+      label: bags[0].organizationName,
+      lat: bags[0].organizationLat ?? null,
+      lng: bags[0].organizationLng ?? null,
+      isCurrent: number === currentStopNumber,
+      done: bags.every((b)=>b.status==='COMPLETED'||b.status==='FAILED'),
+    }));
+    // courier position: latest ping from any started assignment in current stop
+    let courier = null;
+    if (current) {
+      for (const bag of current[1]) {
+        const p = repos.orders.findLatestPing(bag.assignmentId);
+        if (p && (!courier || p.recordedAt > courier.at)) courier = { lat: p.latitude, lng: p.longitude, at: p.recordedAt };
+      }
+    }
+    const destination = current ? stops.find(s=>s.number===currentStopNumber) : null;
+    const destPoint = destination && hasCoordinates({ lat: destination.lat, lng: destination.lng }) ? { lat: destination.lat, lng: destination.lng } : null;
+    const from = courier || origin;
+    const routed = from && destPoint ? await routing.route({ lat: from.lat, lng: from.lng }, destPoint) : { distanceKm: null, durationMinutes: null, path: null, source: 'offline' };
+    return {
+      runId,
+      mapAvailable: Boolean(origin),
+      center: MAP_CENTER,
+      tileStyle: TILE_STYLE,
+      attribution: ATTRIBUTION,
+      origin,
+      courier,
+      stops,
+      currentStop: currentStopNumber,
+      destination: destPoint ? { ...destPoint, label: destination.label } : null,
+      path: routed.path,
+      etaMinutes: routed.durationMinutes,
+      distanceKm: routed.distanceKm,
+      routeSource: routed.source,
+      live: Boolean(courier),
+    };
+  }
+
+  return { getTracking, recordPing, recordRunPing, pruneOldPings, getRunTracking };
 }
 
 module.exports = { createDeliveryTracking, MIN_PING_INTERVAL_MS, PING_RETENTION_HOURS };

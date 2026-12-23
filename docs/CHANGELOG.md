@@ -5,6 +5,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 ## [Unreleased]
 
 ### Added
+- Noon Run map (ADR-0011, US-42/US-43): courier run tracking endpoint + map shows restaurant, numbered stop pins, courier position, and route to current stop; customer sees "stop X of Y / on the way" before current stop and "You are the next stop" with live map/ETA when current.
 - Noon Run staff/courier screens (ADR-0011, US-41/US-42): Kitchen Day Pack view can build a run (select workplaces, order stops with Up/Down, choose courier, confirm summary), list today's runs, and change courier before start. Delivery page shows current run (stops/bags/cash), starts run, confirms/fails bags, and keeps run location sharing active.
 - Noon Run live location privacy for runs (ADR-0011 / US-43, extends ADR-0009): courier posts run location to `POST /delivery/runs/:runId/location`; position is recorded only for current-stop bags; later-stop customers get no courier/ETA/path in tracking or SSE; old single-assignment location route refuses run bags.
 - Noon Run server/API (ADR-0011, US-41/US-42, server part): staff can create a delivery run grouping IN_PREPARATION orders into workplace stops, reassign the whole run before start, and list today's runs; courier can fetch current run and start the whole run at once. New migration 009 (`delivery_run`, run fields on `delivery_assignment`), `deliveryRuns` component, staff/delivery run routes, and integration tests. Single-order delivery still works; a bag in a run cannot be started via the single-delivery route.

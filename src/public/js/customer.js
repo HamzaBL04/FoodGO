@@ -182,12 +182,14 @@ function orderCard(o, flashId) {
     <p><strong>${tnd(o.total)}</strong> ${paymentChip(o.paymentMethod, o.paymentStatus)}</p>
     ${o.delivery ? `<p class="muted">Delivery person: ${esc(o.delivery.deliveryPersonName)}${o.delivery.completedAt ? `, delivered at ${time(o.delivery.completedAt)}` : ''}</p>` : ''}
     ${isClosed(o.status) ? closureNote(o.closure) : progress(o.status)}
-    ${o.status === 'OUT_FOR_DELIVERY' && (!state.trackingOrderId || state.trackingOrderId === o.orderId)
+    ${o.status === 'OUT_FOR_DELIVERY' && o.stop && !o.stop.isCurrent
+      ? `<div class="panel" style="margin-top:.75rem"><strong>On the way.</strong> You are stop ${o.stop.number} of ${o.stop.total}.<p class="muted" style="margin:.35rem 0 0">Live position and ETA will appear when your stop is next.</p></div>`
+      : (o.status === 'OUT_FOR_DELIVERY' && (!state.trackingOrderId || state.trackingOrderId === o.orderId)
       ? `<div class="tracking-panel" data-tracking="${esc(o.orderId)}">
-          <div class="tracking-head"><strong>Follow your delivery</strong><span class="eta-slot">${state.trackingOrderId === o.orderId ? etaBadge(state.tracking) : ''}</span></div>
+          <div class="tracking-head"><strong>${o.stop?.isCurrent ? 'You are the next stop' : 'Follow your delivery'}</strong><span class="eta-slot">${state.trackingOrderId === o.orderId ? etaBadge(state.tracking) : ''}</span></div>
           <div class="delivery-map" data-tracking-map="${esc(o.orderId)}"></div>
-          <small class="muted" style="padding:.35rem .75rem;display:block" data-tracking-attribution>© OpenMapTiles · © OpenStreetMap contributors</small>
-        </div>` : ''}
+          <small class="muted" style="padding:.35rem .75rem;display:block" data-tracking-attribution>OpenMapTiles / OpenStreetMap contributors</small>
+        </div>` : '')}
     ${cancelControl(o)}
   </article>`;
 }

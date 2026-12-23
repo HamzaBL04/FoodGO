@@ -356,6 +356,9 @@ th.plan-band { width: 40%; }
 .map-pin.pin-origin { background: var(--ink); }
 .map-pin.pin-destination { background: var(--ok); }
 .map-pin.pin-courier { background: var(--action); width: 20px; height: 20px; box-shadow: 0 0 0 6px rgba(194, 65, 12, .2), 0 1px 6px rgba(28, 25, 23, .35); }
+.map-pin.has-text { width: 24px; height: 24px; display:flex; align-items:center; justify-content:center; font-size: 11px; font-weight: 700; color: #fff; border-width: 2px; }
+.map-pin.pin-destination.current { background: var(--ok); transform: scale(1.1); }
+.map-pin.pin-destination.done { background: #a8a29e; }
 .location-share { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; }
 .location-share .muted { margin: 0; font-size: var(--step--1); }
 .location-status { font-size: var(--step--1); color: var(--ok); font-weight: 600; }

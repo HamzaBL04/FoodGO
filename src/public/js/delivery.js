@@ -10,6 +10,7 @@ let activeMap = null;
 let shareErrorShown = false;
 let activeRunId = null; // when sharing location for a Noon Run
 let currentRun = null;
+let activeRunMap = null;
 
 // ---------- location sharing (ADR-0009 / ADR-0011) ----------
 function stopSharing() {
@@ -130,6 +131,7 @@ function renderRun(run) {
       ${run.finished ? '<span class="chip ok">Run finished</span>' : ''}
     </div>
     ${locationControlRun(run)}
+    ${run.startedAt && !run.finished ? `<div class="tracking-panel" style="margin:.75rem 0"><div class="tracking-head"><strong>Run map</strong><span id="run-eta" class="muted"></span></div><div class="delivery-map" id="run-map"></div><small class="muted" style="padding:.35rem .75rem;display:block">Route shows the way to the current stop.</small></div>` : ''}
     <div class="run-stops">${run.stops.map((s) => runStopBlock(s, run.currentStop)).join('')}</div>
   </section>`;
 }
@@ -141,6 +143,20 @@ async function loadCurrentRun() {
 }
 
 // ---------- single deliveries list (FR-20, BR-08) ----------
+async function mountRunMap(run) {
+  if (activeRunMap) { activeRunMap.destroy(); activeRunMap = null; }
+  const el = $('#run-map');
+  if (!el || !run || !run.startedAt || run.finished) return;
+  try {
+    const { tracking } = await api(`/delivery/runs/${encodeURIComponent(run.runId)}/tracking`);
+    const eta = $('#run-eta');
+    if (eta) eta.textContent = tracking.etaMinutes ? `ETA to current stop: ~${tracking.etaMinutes} min` : (tracking.live ? 'Live' : '');
+    activeRunMap = createDeliveryMap(el, tracking);
+  } catch {
+    el.innerHTML = '<div class="map-fallback"><strong>Map unavailable</strong><p>The run still works without the map.</p></div>';
+  }
+}
+
 async function loadJobs() {
   try {
     const [{ assignments }, run] = await Promise.all([api('/delivery/assignments'), loadCurrentRun()]);
@@ -156,6 +172,7 @@ async function loadJobs() {
       </button>`;
     $('#run-root').innerHTML = renderRun(run);
     wireRun();
+    mountRunMap(run);
     $('#jobs').innerHTML = (active.length ? active.map(card).join('') : '<div class="empty"><h2>No single deliveries right now</h2><p>New assignments appear here automatically.</p></div>')
       + (done.length ? `<h3 style="margin-top:2rem">Finished recently</h3>${done.map(card).join('')}` : '');
     for (const b of document.querySelectorAll('.job')) b.addEventListener('click', () => openJob(b.dataset.id));
