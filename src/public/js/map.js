@@ -28,11 +28,16 @@ function lineFeature(tracking) {
   };
 }
 
-function pin(className, label) {
+function pin(className, label, text) {
   const el = document.createElement('div');
-  el.className = `map-pin ${className}`;
+  const base = className.split(' ')[0];
+  el.className = `map-pin ${className} pin-${base}`;
   el.title = label || '';
   el.setAttribute('aria-label', label || 'Location');
+  if (text) {
+    el.textContent = String(text);
+    el.classList.add('has-text');
+  }
   return el;
 }
 

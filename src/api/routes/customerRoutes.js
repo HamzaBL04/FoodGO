@@ -17,6 +17,9 @@ function customerRoutes({ components }) {
   router.get('/restaurants/:restaurantId/menu', (req, res) => {
     res.json(customer.getMenu(req.principal.subjectId, req.params.restaurantId));
   });
+  router.get('/today', (req, res) => {
+    res.json(components.lunchClock.getToday(req.principal));
+  });
 
   return router;
 }

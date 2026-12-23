@@ -62,7 +62,7 @@ Full UML set (use-case, class, four sequence diagrams, component/deployment) wit
 | Delivery Management | Assignment T2, scoped assignment list, start, confirmation T3 (FR-19–FR-23, BR-08, BR-10, BR-11) | `src/components/deliveryManagement.js` |
 | Payment | Strategy per method; Payment owns the status, the order holds a projection (FR-25–FR-28, D-03) | `src/components/paymentComponent.js` |
 | Notifications | Event bus, events after commit (D-08), BR-15 visibility for the live stream | `src/components/notificationComponent.js` |
-| Kitchen | Today's portions per dish beside today's forecast, read only (US-35) | `src/components/kitchenComponent.js` |
+| Kitchen | Today's portions per dish beside today's forecast, and the bags to pack; read only (US-35, US-40) | `src/components/kitchenComponent.js` |
 | Forecast | Demand forecast, backtest, optional LLM note (FR-31) | `src/components/forecastComponent.js`, `src/domain/forecast.js` |
 | Platform Administration | Restaurants, staff accounts, read-only monitoring and audit trail (FR-29, BG-09) | `src/components/admin.js` |
 | Data access | SQL, scope enforcement, transactions | `src/repositories/`, `src/db/` |
