@@ -49,6 +49,26 @@ function deliveryRoutes({ components, config }) {
     }
   });
 
+  // ADR-0011 / US-42: Noon Run (courier current run + start).
+  router.get('/runs/current', (req, res) => {
+    res.json({ run: components.deliveryRuns.getCurrentRun(req.principal) });
+  });
+  router.post('/runs/:runId/start', (req, res) => {
+    res.json({ run: components.deliveryRuns.startRun(req.principal, req.params.runId) });
+  });
+  // ADR-0011 / US-43: live courier location for the current stop of a run.
+  router.post('/runs/:runId/location', pingLimiter, validate(schemas.locationPing), (req, res) => {
+    res.json({ location: components.tracking.recordRunPing(req.principal, req.params.runId, req.valid) });
+  });
+  // ADR-0011 / US-42: courier map for the active run (stops + route to current stop).
+  router.get('/runs/:runId/tracking', async (req, res, next) => {
+    try {
+      res.json({ tracking: await components.tracking.getRunTracking(req.principal, req.params.runId) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   return router;
 }
 
