@@ -56,6 +56,10 @@ function deliveryRoutes({ components, config }) {
   router.post('/runs/:runId/start', (req, res) => {
     res.json({ run: components.deliveryRuns.startRun(req.principal, req.params.runId) });
   });
+  // ADR-0011 / US-43: live courier location for the current stop of a run.
+  router.post('/runs/:runId/location', pingLimiter, validate(schemas.locationPing), (req, res) => {
+    res.json({ location: components.tracking.recordRunPing(req.principal, req.params.runId, req.valid) });
+  });
 
   return router;
 }

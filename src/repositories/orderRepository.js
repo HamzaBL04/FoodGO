@@ -132,6 +132,15 @@ function createOrderRepository(db) {
     updateAssignmentsCourierForRun: db.prepare('UPDATE delivery_assignment SET delivery_person_id = @deliveryPersonId WHERE run_id = @runId AND restaurant_id = @restaurantId'),
     orderIdsByRunStop: db.prepare(`SELECT a.order_id FROM delivery_assignment a
       WHERE a.run_id = ? AND a.restaurant_id = ? AND a.stop_number = ?`),
+    runStopInfoForOrder: db.prepare(`SELECT a.order_id, a.run_id, a.stop_number,
+        (SELECT COUNT(DISTINCT a2.stop_number) FROM delivery_assignment a2 WHERE a2.run_id = a.run_id) AS total_stops
+      FROM delivery_assignment a WHERE a.order_id = ? AND a.run_id IS NOT NULL`),
+    runStopInfoForOrders: db.prepare(`SELECT a.order_id, a.run_id, a.stop_number,
+        (SELECT COUNT(DISTINCT a2.stop_number) FROM delivery_assignment a2 WHERE a2.run_id = a.run_id) AS total_stops
+      FROM delivery_assignment a
+      WHERE a.run_id IS NOT NULL AND a.order_id IN (SELECT value FROM json_each(?))`),
+    assignmentsForRuns: db.prepare(`SELECT assignment_id, order_id, run_id, stop_number, status
+      FROM delivery_assignment WHERE run_id IN (SELECT value FROM json_each(?)) ORDER BY run_id, stop_number`),
 
     // ADR-0009: live tracking. No ping history is ever returned to a client;
     // only the latest ping is read, and old rows are pruned.
@@ -285,6 +294,10 @@ function createOrderRepository(db) {
       requireScope(restaurantId);
       return st.updateAssignmentsCourierForRun.run({ restaurantId, runId, deliveryPersonId });
     },
+    findRunStopInfoForOrder: (orderId) => mapRow(st.runStopInfoForOrder.get(orderId)),
+    listRunStopInfoForOrders: (orderIds) =>
+      new Map(mapRows(st.runStopInfoForOrders.all(JSON.stringify(orderIds))).map((r) => [r.orderId, r])),
+    listAssignmentsForRuns: (runIds) => mapRows(st.assignmentsForRuns.all(JSON.stringify(runIds))),
   };
 }
 

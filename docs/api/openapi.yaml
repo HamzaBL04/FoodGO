@@ -1903,6 +1903,28 @@ paths:
         '200': { description: Run started }
         '404': { description: Not found }
         '409': { description: Already started / invalid state }
+  /delivery/runs/{runId}/location:
+    post:
+      tags: [Delivery]
+      summary: Post courier location for current Noon Run stop (US-43, ADR-0011)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [latitude, longitude]
+              properties:
+                latitude: { type: number }
+                longitude: { type: number }
+                accuracyMeters: { type: number }
+      responses:
+        '200': { description: Location recorded (current stop bags only) }
+        '404': { description: Not found }
+        '409': { description: Not started / invalid }
   /delivery/assignments:
     get:
       tags: [Delivery]

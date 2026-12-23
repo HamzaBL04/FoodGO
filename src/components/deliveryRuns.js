@@ -317,7 +317,7 @@ function createDeliveryRuns({ repos, clock, delivery, notifications }) {
     return getCurrentRun(principal);
   }
 
-  return { createRun, listRuns, getRun, changeCourier, getCurrentRun, startRun };
+  return { createRun, listRuns, getRun, changeCourier, getCurrentRun, startRun, computeRunProgress, groupStops, stopDone };
 }
 
 module.exports = { createDeliveryRuns };

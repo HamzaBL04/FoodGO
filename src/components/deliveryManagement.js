@@ -36,6 +36,35 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     });
   }
 
+  // ADR-0011 / US-43: when a stop becomes done, notify next-stop customers to refresh.
+  function publishNextStopReady(assignment) {
+    if (!assignment.runId) return;
+    const assignments = repos.orders.listAssignmentsForRun(assignment.restaurantId, assignment.runId);
+    const byStop = new Map();
+    for (const a of assignments) {
+      if (!byStop.has(a.stopNumber)) byStop.set(a.stopNumber, []);
+      byStop.get(a.stopNumber).push(a);
+    }
+    const ordered = [...byStop.entries()].sort((a,b)=>a[0]-b[0]);
+    const myStop = ordered.find(([n]) => n === assignment.stopNumber);
+    if (!myStop) return;
+    const myDone = myStop[1].every((b) => b.status === 'COMPLETED' || b.status === 'FAILED');
+    if (!myDone) return;
+    const next = ordered.find(([n, bags]) => n > assignment.stopNumber && !bags.every((b) => b.status === 'COMPLETED' || b.status === 'FAILED'));
+    if (!next) return;
+    for (const bag of next[1]) {
+      notifications.publish(EVENTS.DELIVERY_STATUS_CHANGED, {
+        orderId: bag.orderId,
+        restaurantId: bag.restaurantId,
+        customerId: bag.customerId,
+        deliveryPersonId: bag.deliveryPersonId,
+        runId: assignment.runId,
+        stopNumber: next[0],
+        reason: 'NEXT_STOP_READY',
+      });
+    }
+  }
+
   function assertAssignablePerson(restaurantId, deliveryPersonId) {
     const person = repos.accounts.findDeliveryPerson(restaurantId, deliveryPersonId);
     if (!person || person.status !== 'ACTIVE') {
@@ -184,6 +213,7 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     publish(EVENTS.DELIVERY_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERED });
     publish(EVENTS.ORDER_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERED });
     if (paymentStatus) publish(EVENTS.PAYMENT_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERED, paymentStatus });
+    publishNextStopReady(a);
     return getAssignmentDetail(principal, assignmentId);
   }
 
@@ -206,6 +236,7 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     });
     publish(EVENTS.DELIVERY_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERY_FAILED });
     publish(EVENTS.ORDER_STATUS_CHANGED, order, a, { status: ORDER_STATUS.DELIVERY_FAILED });
+    publishNextStopReady(a);
     return getAssignmentDetail(principal, assignmentId);
   }
 

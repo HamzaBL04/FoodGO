@@ -48,7 +48,7 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
     };
   }
 
-  function orderView(order, { items, assignment } = {}) {
+  function orderView(order, { items, assignment, stop } = {}) {
     const lines = (items || repos.orders.listItems(order.orderId)).map((i) => ({
       menuItemId: i.menuItemId,
       name: i.nameSnapshot,
@@ -56,6 +56,7 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
       unitPrice: fromMillimes(i.unitPriceMillimes),
       lineTotal: fromMillimes(i.quantity * i.unitPriceMillimes), // derived, not stored (§4.3)
     }));
+    const stopInfo = stop === undefined ? repos.orders.findRunStopInfoForOrder(order.orderId) : stop;
     return {
       orderId: order.orderId,
       restaurantId: order.restaurantId,
@@ -72,6 +73,7 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
       // ADR-0008: the customer may cancel while this is true; the server re-checks on cancel.
       cancellable: order.status === ORDER_STATUS.SUBMITTED && beforeOwnDeadline(order),
       closure: closureView(order),
+      stop: stopInfo ? { number: stopInfo.stopNumber, total: stopInfo.totalStops } : null,
       items: lines,
       delivery: deliveryView(assignment === undefined ? repos.orders.findAssignmentForOrder(order.orderId) : assignment),
     };
@@ -186,14 +188,14 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
   }
 
   /**
-   * Builds views for many orders with two batch queries instead of two
-   * queries per order (N+1 removed; see the refactor report).
+   * Builds views for many orders with batch queries instead of per-order queries.
    */
   function orderViews(orders) {
     const ids = orders.map((o) => o.orderId);
     const items = repos.orders.listItemsForOrders(ids);
     const assignments = repos.orders.listAssignmentsForOrders(ids);
-    return orders.map((o) => orderView(o, { items: items.get(o.orderId) || [], assignment: assignments.get(o.orderId) || null }));
+    const stopInfo = repos.orders.listRunStopInfoForOrders(ids);
+    return orders.map((o) => orderView(o, { items: items.get(o.orderId) || [], assignment: assignments.get(o.orderId) || null, stop: stopInfo.get(o.orderId) || null }));
   }
 
   function listOwnOrders(principal) {
