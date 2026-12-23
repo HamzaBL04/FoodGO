@@ -19,7 +19,7 @@ function groupBy(rows, key) {
 // The restaurant queue row: order + the customer information staff need to
 // verify it (FR-16). Shared by the list and the single-order lookup.
 const QUEUE_SELECT = `SELECT o.*, c.full_name AS customer_name, c.phone_number AS customer_phone,
-    org.name AS organization_name, org.service_zone AS organization_zone, rc.eligible AS customer_eligible
+    org.organization_id, org.name AS organization_name, org.service_zone AS organization_zone, rc.eligible AS customer_eligible
   FROM orders o
   JOIN customer c ON c.customer_id = o.customer_id
   JOIN organization org ON org.organization_id = c.organization_id
@@ -52,6 +52,12 @@ function createOrderRepository(db) {
       ORDER BY o.created_at`),
     queueEntry: db.prepare(`${QUEUE_SELECT} WHERE o.restaurant_id = @restaurantId AND o.order_id = @orderId`),
     updateStatus: db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE order_id = ? AND restaurant_id = ?'),
+    // ADR-0010: the next number of that restaurant's day. MAX, not COUNT, so
+    // the number of a rejected order is never given to another bag.
+    giveBagNumber: db.prepare(`UPDATE orders SET bag_number = (
+        SELECT COALESCE(MAX(d.bag_number), 0) + 1 FROM orders d
+        WHERE d.restaurant_id = orders.restaurant_id AND d.service_date = orders.service_date)
+      WHERE order_id = ? AND restaurant_id = ? AND bag_number IS NULL`),
     closeOrder: db.prepare(`UPDATE orders SET status = @status, closed_reason_code = @reasonCode, closed_reason_note = @note,
         closed_at = @at, updated_at = @at WHERE order_id = @orderId AND restaurant_id = @restaurantId`),
     projectPaymentStatus: db.prepare('UPDATE orders SET payment_status = ?, updated_at = ? WHERE order_id = ?'),
@@ -67,7 +73,7 @@ function createOrderRepository(db) {
       JOIN delivery_person d ON d.delivery_person_id = a.delivery_person_id WHERE a.order_id = ?`),
     assignmentForPerson: db.prepare(`SELECT * FROM delivery_assignment
       WHERE assignment_id = ? AND delivery_person_id = ? AND restaurant_id = ?`),
-    assignmentsForPerson: db.prepare(`SELECT a.*, o.status AS order_status, o.total_millimes, o.payment_method, o.payment_status,
+    assignmentsForPerson: db.prepare(`SELECT a.*, o.status AS order_status, o.bag_number, o.total_millimes, o.payment_method, o.payment_status,
         c.full_name AS customer_name, org.name AS organization_name, org.service_zone AS organization_zone
       FROM delivery_assignment a
       JOIN orders o ON o.order_id = a.order_id
@@ -143,6 +149,11 @@ function createOrderRepository(db) {
     updateStatus: (restaurantId, orderId, status, at) => {
       requireScope(restaurantId);
       return st.updateStatus.run(status, at, orderId, restaurantId);
+    },
+    /** ADR-0010: gives the order its bag number, once; a second call changes nothing. */
+    giveBagNumber: (restaurantId, orderId) => {
+      requireScope(restaurantId);
+      return st.giveBagNumber.run(orderId, restaurantId);
     },
     /** ADR-0008: moves the order to an end state and records why, in one statement. */
     closeOrder: ({ restaurantId, orderId, status, reasonCode, note, at }) => {

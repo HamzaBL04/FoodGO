@@ -1,4 +1,4 @@
-import { api, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, STATUS_STEPS, paymentChip, statusChip, isClosed, closureNote, reasonOptions, REJECT_REASONS } from './api.js';
+import { api, bagLabel, esc, tnd, time, toast, showError, requireSession, mountTopbar, onLiveEvents, tabs, STATUS_STEPS, paymentChip, statusChip, isClosed, closureNote, reasonOptions, REJECT_REASONS } from './api.js';
 import { kitchenDay } from './kitchen.js';
 
 const session = await requireSession('STAFF');
@@ -7,7 +7,7 @@ const R = `/restaurants/${encodeURIComponent(session.restaurantId)}`;
 const $ = (s) => document.querySelector(s);
 let current = 'orders';
 let team = [];
-const loadKitchen = kitchenDay($('#kitchen'), `${R}/kitchen`);
+const loadKitchen = kitchenDay($('#kitchen'), R);
 
 const loaders = {
   orders: loadBoard,
@@ -59,7 +59,8 @@ function ticketActions(o) {
 function ticket(o, flashId) {
   const actions = ticketActions(o);
   return `<article class="ticket ${o.orderId === flashId ? 'flash' : ''} ${isClosed(o.status) ? 'closed' : ''}">
-    <div class="order-id">${esc(o.orderId)}</div>
+    <div class="order-id">${esc(o.orderId)}</div>${o.bagNumber ? `
+    <div><span class="chip">${bagLabel(o.bagNumber)}</span></div>` : ''}
     <div><strong>${esc(o.customer.fullName)}</strong>, ${esc(o.customer.organizationName)}${o.customer.organizationZone ? ` · ${esc(o.customer.organizationZone)}` : ''}</div>
     <div class="muted">${esc(o.customer.phoneNumber)}, ordered ${time(o.createdAt)}</div>
     <ul>${o.items.map((i) => `<li>${i.quantity} × ${esc(i.name)}</li>`).join('')}</ul>
@@ -319,8 +320,7 @@ async function loadForecast() {
 let refreshHeld = false;
 const rejectFormOpen = () => Boolean(document.querySelector('[data-reject-box] form'));
 
-onLiveEvents((type, event) => {
-  if (type === 'OrderSubmitted') toast(`New order ${event.orderId}`);
+function refresh(event) {
   if (current === 'kitchen') loadKitchen();
   if (current !== 'orders') return;
   if (rejectFormOpen()) {
@@ -328,6 +328,16 @@ onLiveEvents((type, event) => {
     return;
   }
   loadBoard(event.orderId);
+}
+
+// "Start all" sends one event per order. Wait a moment so 20 events reload the
+// screen once, not 20 times.
+let refreshTimer;
+onLiveEvents((type, event) => {
+  if (type === 'OrderSubmitted') toast(`New order ${event.orderId}`);
+  if (type === 'DeliveryLocationUpdated') return; // staff pages show no courier position
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => refresh(event), 150);
 });
 
 // A kitchen tablet that slept may have missed live events: count again when it wakes.

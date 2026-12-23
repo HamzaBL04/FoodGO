@@ -43,6 +43,8 @@ function restaurantOrderRoutes({ components }) {
     const date = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date) ? req.query.date : undefined;
     res.json({ orders: orders.listRestaurantOrders(req.params.restaurantId, date) });
   });
+  // US-39 / ADR-0010: start all of today's waiting orders, after the deadline.
+  router.post('/start-all', (req, res) => res.json(orders.startAllPreparation(req.principal, req.params.restaurantId)));
   router.post('/:orderId/start-preparation', (req, res) => {
     res.json({ order: orders.startPreparation(req.principal, req.params.restaurantId, req.params.orderId) });
   });
