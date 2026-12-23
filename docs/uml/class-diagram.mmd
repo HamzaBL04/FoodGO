@@ -99,7 +99,11 @@ classDiagram
     <<control>>
     +submitOrder(principal, cart) Order
     +startPreparation(principal, restaurantId, orderId) Order
-    +applyTransition(order, to, guardCtx) Order
+    -applyTransition(order, to, guardCtx) Order
+    +markAssigned(order) OrderStatus
+    +dispatch(order) OrderStatus
+    +markDelivered(order, ctx) OrderStatus
+    +markDeliveryFailed(order, ctx) OrderStatus
   }
   class PaymentComponent {
     <<control>>

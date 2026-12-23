@@ -37,6 +37,7 @@
         <div class="tabs" role="tablist" aria-label="Kitchen view">
           <button data-kitchen-view="plan" role="tab" aria-controls="kitchen-body">Plan</button>
           <button data-kitchen-view="cook" role="tab" aria-controls="kitchen-body">Cook</button>
+          <button data-kitchen-view="pack" role="tab" aria-controls="kitchen-body">Pack</button>
         </div>
       </div>
       <p id="kitchen-status" role="status"></p>
@@ -124,6 +125,8 @@
       </form>
     </section>
   </main>
+  <!-- Bag labels (ADR-0010): filled just before printing, visible on paper only. -->
+  <div id="labels" aria-hidden="true"></div>
   <script type="module" src="/js/restaurant.js"></script>
 </body>
 </html>

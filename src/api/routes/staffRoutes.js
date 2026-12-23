@@ -52,6 +52,20 @@ function staffRoutes({ components }) {
   // US-35: today's totals per dish for the kitchen, read only.
   router.get('/kitchen', (req, res) => res.json({ kitchen: components.kitchen.getKitchenDay(rid(req)) }));
 
+  // US-40 / ADR-0010: bags to pack, by workplace, with what their labels show.
+  router.get('/kitchen/bags', (req, res) => res.json({ packing: components.kitchen.getBags(rid(req)) }));
+
+  // ADR-0011 / US-41: Noon Runs (staff plans a courier trip).
+  router.post('/delivery-runs', validate(schemas.createDeliveryRun), (req, res) => {
+    res.status(201).json({ run: components.deliveryRuns.createRun(req.principal, rid(req), req.valid) });
+  });
+  router.get('/delivery-runs', (req, res) => {
+    res.json({ runs: components.deliveryRuns.listRuns(rid(req)) });
+  });
+  router.post('/delivery-runs/:runId/courier', validate(schemas.changeRunCourier), (req, res) => {
+    res.json({ run: components.deliveryRuns.changeCourier(req.principal, rid(req), req.params.runId, req.valid.deliveryPersonId) });
+  });
+
   router.get('/delivery-personnel', (req, res) => res.json({ deliveryPersonnel: rm.listDeliveryPersonnel(rid(req)) }));
   router.post('/delivery-personnel', validate(schemas.deliveryPerson), (req, res) => {
     res.status(201).json({ deliveryPerson: rm.provisionDeliveryPerson(req.principal, rid(req), req.valid) });
