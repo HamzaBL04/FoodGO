@@ -241,6 +241,8 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
 
   /**
    * D-09: every status change funnels through here and the State pattern.
+   * Private (US-33): callers use intention-revealing methods that load the
+   * assignment themselves so guards (BR-10, BR-11) don't trust caller context.
    * Must be called inside a unit of work by the caller when combined with other writes.
    */
   function applyTransition(order, target, guardCtx) {
@@ -258,6 +260,24 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
     notifications.publish(EVENTS.ORDER_STATUS_CHANGED, {
       orderId: order.orderId, restaurantId: order.restaurantId, customerId: order.customerId, status,
     });
+  }
+
+  /** US-33 / BR-10: marks an order ASSIGNED after loading its assignment. */
+  function markAssigned(order) {
+    const assignment = repos.orders.findAssignmentForOrder(order.orderId);
+    return applyTransition(order, ORDER_STATUS.ASSIGNED, { assignment });
+  }
+
+  /** US-33 / BR-10: dispatches an order; requires the loaded assignment to be STARTED. */
+  function dispatch(order) {
+    const assignment = repos.orders.findAssignmentForOrder(order.orderId);
+    return applyTransition(order, ORDER_STATUS.OUT_FOR_DELIVERY, { assignment });
+  }
+
+  /** US-33 / BR-11: marks delivered; only the assigned courier may confirm. */
+  function markDelivered(order, { actor }) {
+    const assignment = repos.orders.findAssignmentForOrder(order.orderId);
+    return applyTransition(order, ORDER_STATUS.DELIVERED, { assignment, actor });
   }
 
   /** Restaurant accepts the order into preparation (Restaurant.acceptOrder). */
@@ -312,12 +332,18 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
   /**
    * ADR-0008: moves an order to an end state (CANCELLED, REJECTED,
    * DELIVERY_FAILED) through the State pattern and records the reason.
-   * Must run inside the caller's unit of work.
+   * Private to orderManagement (US-33). Must run inside the caller's unit of work.
    */
   function applyClosingTransition(order, target, guardCtx, { reasonCode, note }) {
     const next = transition(order.status, target, { ...guardCtx, reasonCode });
     repos.orders.closeOrder({ restaurantId: order.restaurantId, orderId: order.orderId, status: next, reasonCode, note, at: nowIso() });
     return next;
+  }
+
+  /** US-33 / ADR-0008: marks delivery failed; only the assigned courier, with reason. */
+  function markDeliveryFailed(order, { actor, reasonCode, note }) {
+    const assignment = repos.orders.findAssignmentForOrder(order.orderId);
+    return applyClosingTransition(order, ORDER_STATUS.DELIVERY_FAILED, { assignment, actor }, { reasonCode, note });
   }
 
   /**
@@ -368,7 +394,6 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
     submitOrder,
     cancelOrder,
     rejectOrder,
-    applyClosingTransition,
     getOwnOrder,
     listOwnOrders,
     listRestaurantOrders,
@@ -377,7 +402,10 @@ function createOrderManagement({ repos, clock, customer, payments, notifications
     startPreparation,
     startAllGate,
     startAllPreparation,
-    applyTransition,
+    markAssigned,
+    dispatch,
+    markDelivered,
+    markDeliveryFailed,
     publishStatus,
     orderView,
   };

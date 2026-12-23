@@ -30,6 +30,7 @@ All notable changes to FoodGO. Newest at the top. One line per change. Based on 
 - The customer's live map no longer goes blank when another of their orders is updated.
 
 ### Changed
+- Order Management now exposes intention-revealing delivery transitions (`markAssigned`, `dispatch`, `markDelivered`, `markDeliveryFailed`) that load the assignment themselves (US-33, BR-10/BR-11); `applyTransition`/`applyClosingTransition` are private to `orderManagement.js`. No behaviour change.
 - The restaurant page reloads once for a burst of live events instead of once per event, and no longer reloads each time a courier's position changes.
 - The prep forecast leaves cancelled and rejected orders out of its input, since they were never cooked (failed deliveries still count).
 - Signed-in pages (customer, restaurant, delivery, admin) restyled to match the new sign-in look, without photos: Plus Jakarta Sans everywhere, white sticky top bar, pill-shaped tabs, rounded cards with soft shadows, one orange action colour, a floating cart bar, and short entrance motion that is off under reduced motion. Status chips keep their text labels. Bricolage Grotesque and IBM Plex Sans font files removed (no longer used). No API or behaviour change.

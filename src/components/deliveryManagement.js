@@ -54,8 +54,8 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     const assignmentId = newId('asg');
     repos.unitOfWork(() => {
       repos.orders.insertAssignment({ assignmentId, orderId, deliveryPersonId, restaurantId, assignedAt: nowIso() });
-      const assignment = repos.orders.findAssignmentForOrder(orderId);
-      orders.applyTransition(order, ORDER_STATUS.ASSIGNED, { assignment });
+      // US-33: orderManagement loads the assignment itself (BR-10 guard).
+      orders.markAssigned(order);
       audit(principal, restaurantId, 'DELIVERY_ASSIGNED', assignmentId, { orderId, deliveryPersonId });
     });
     const assignment = repos.orders.findAssignmentForOrder(orderId);
@@ -129,8 +129,8 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     const order = orderForAssignment(a);
     repos.unitOfWork(() => {
       repos.orders.updateAssignment({ assignmentId, restaurantId: a.restaurantId, status: ASSIGNMENT_STATUS.STARTED, startedAt: nowIso() });
-      const started = repos.orders.findAssignmentForOrder(a.orderId);
-      orders.applyTransition(order, ORDER_STATUS.OUT_FOR_DELIVERY, { assignment: started });
+      // US-33: loads assignment itself; BR-10 requires it to be STARTED.
+      orders.dispatch(order);
       audit(principal, a.restaurantId, 'DELIVERY_STARTED', assignmentId);
     });
     publish(EVENTS.DELIVERY_STATUS_CHANGED, order, a, { status: ORDER_STATUS.OUT_FOR_DELIVERY });
@@ -149,7 +149,8 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     const order = orderForAssignment(a);
     let paymentStatus = null;
     repos.unitOfWork(() => {
-      orders.applyTransition(order, ORDER_STATUS.DELIVERED, { assignment: a, actor: principal });
+      // US-33: loads assignment itself; BR-11 requires the assigned courier.
+      orders.markDelivered(order, { actor: principal });
       repos.orders.updateAssignment({ assignmentId, restaurantId: a.restaurantId, status: ASSIGNMENT_STATUS.COMPLETED, completedAt: nowIso() });
       paymentStatus = payments.recordAtDelivery(order, { cashCollected: cashCollected === true });
       audit(principal, a.restaurantId, 'DELIVERY_CONFIRMED', assignmentId, { cashCollected: cashCollected === true });
@@ -172,7 +173,8 @@ function createDeliveryManagement({ repos, clock, orders, payments, notification
     if (a.status !== ASSIGNMENT_STATUS.STARTED) throw new AppError('DEL-001', 'Only a delivery that is on its way can be marked as failed');
     const order = orderForAssignment(a);
     repos.unitOfWork(() => {
-      orders.applyClosingTransition(order, ORDER_STATUS.DELIVERY_FAILED, { assignment: a, actor: principal }, { reasonCode, note });
+      // US-33: loads assignment itself; ADR-0008 requires assignee + reason.
+      orders.markDeliveryFailed(order, { actor: principal, reasonCode, note });
       repos.orders.updateAssignment({ assignmentId, restaurantId: a.restaurantId, status: ASSIGNMENT_STATUS.FAILED, completedAt: nowIso() });
       audit(principal, a.restaurantId, 'DELIVERY_FAILED', assignmentId, { orderId: a.orderId, reasonCode });
     });
